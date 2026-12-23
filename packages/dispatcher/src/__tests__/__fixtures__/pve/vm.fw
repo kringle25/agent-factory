@@ -1,0 +1,14 @@
+[OPTIONS]
+
+policy_out: ACCEPT
+policy_in: DROP
+dhcp: 1
+ipfilter: 0
+macfilter: 1
+enable: 1
+
+[RULES]
+
+IN ACCEPT -source 10.99.0.1 -p tcp -dport 22 # test harness only
+GROUP agent-egress
+

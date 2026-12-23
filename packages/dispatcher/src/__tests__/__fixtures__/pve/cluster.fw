@@ -1,0 +1,16 @@
+[OPTIONS]
+
+enable: 1
+policy_in: ACCEPT
+policy_out: ACCEPT
+
+[group agent-egress] # agent-factory worker VMs: allowlist to LAN, internet open
+
+OUT ACCEPT -dest 10.20.0.107 -p tcp -dport 443 # forge https via reverse proxy
+OUT ACCEPT -dest 10.20.0.109 -p tcp -dport 2222 # forge ssh
+OUT ACCEPT -dest 10.20.0.112 -p tcp -dport 4000 # forge package cache
+OUT ACCEPT -dest 10.20.0.101,10.20.0.102 -p udp -dport 53 # internal DNS
+OUT ACCEPT -dest 10.20.0.101,10.20.0.102 -p tcp -dport 53 # internal DNS tcp
+OUT ACCEPT -dest 10.20.0.120 -p tcp -dport 8443 # dispatcher upload
+OUT DROP -dest 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16 # no LAN, CGNAT, link-local or other workers
+

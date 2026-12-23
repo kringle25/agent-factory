@@ -1,0 +1,5 @@
+[RULES]
+
+IN ACCEPT -source 10.99.0.0/24 -p udp -dport 67 # agent-factory: worker DHCP
+IN DROP -source 10.99.0.0/24 # agent-factory: workers never reach this node
+

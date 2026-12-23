@@ -1,0 +1,43 @@
+# Rebuilds the worker VM templates (P2.5, docs/runbooks/vm-template.md).
+# Started weekly by the timer beside it, and by the .path unit when the
+# dispatcher finds a template too old for a run; on demand with
+#   systemctl start --no-block agent-factory-template-rebuild.service
+# A failed build leaves every older template in place and this unit "failed".
+[Unit]
+Description=agent-factory worker template rebuild
+Documentation=file:///opt/agent-factory/docs/runbooks/vm-template.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=dispatcher
+Group=dispatcher
+WorkingDirectory=/opt/agent-factory
+# Before the build: what is asked for while it runs gets another one.
+ExecStartPre=/usr/bin/rm -f /var/lib/agent-factory/template-rebuild.wanted
+ExecStart=/usr/local/bin/bun infra/proxmox/build-template.ts build
+# Measured well under an hour; the build has no overall limit of its own.
+TimeoutStartSec=3h
+
+# The same sandbox as the dispatcher's unit, checked by setup.sh.
+# sandbox:begin
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/agent-factory
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+CapabilityBoundingSet=
+UMask=0077
+# sandbox:end

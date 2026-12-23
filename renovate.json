@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep both workflows' Bun in step with packageManager",
+      "managerFilePatterns": ["/^\\.(forgejo|github)/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["BUN_VERSION: \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "bun",
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    { "matchUpdateTypes": ["minor", "patch"], "groupName": "minor and patch" },
+    { "matchDepNames": ["bun"], "groupName": "bun runtime" }
+  ]
+}

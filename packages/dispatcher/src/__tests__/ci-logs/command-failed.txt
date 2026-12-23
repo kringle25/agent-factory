@@ -1,0 +1,22 @@
+2026-12-12T06:58:51.5161993Z ✅ every route returns a typed body (412 checked, 9 without a body skipped).
+2026-12-12T06:58:51.8560942Z ✅ matching artifacts are current
+2026-12-12T06:58:51.8561632Z ✅ a client missing a route is stale
+2026-12-12T06:58:51.8561719Z ✅ a type that differs is stale
+2026-12-12T06:58:51.8561803Z ✅ a missing client is stale
+2026-12-12T06:58:51.8561867Z ✅ an unparseable client is stale
+2026-12-12T06:58:51.8561927Z ✅ formatting alone is not stale
+2026-12-12T06:58:52.9534205Z ❌ the generated API client is stale:
+2026-12-12T06:58:52.9534692Z
+2026-12-12T06:58:52.9534767Z    src/client/routes.ts
+2026-12-12T06:58:52.9534828Z    src/client/types.ts
+2026-12-12T06:58:52.9534873Z
+2026-12-12T06:58:52.9534910Z Regenerate and commit:
+2026-12-12T06:58:52.9534952Z    bun scripts/generate-client.ts
+2026-12-12T06:58:53.0058742Z ⚙️ [runner]: exitcode '1': failure
+2026-12-12T06:58:53.0197080Z   🐳  docker exec cmd=[node /var/run/act/workflow/hashfiles/index.js] user= workdir=
+2026-12-12T06:58:53.0858254Z Skipping step 'actions/cache@v6' due to 'success()'
+2026-12-12T06:58:53.0921622Z Skipping step 'oven-sh/setup-bun@v2' due to 'success()'
+2026-12-12T06:58:53.2934815Z Removing credentials config '/tmp/git-credentials-bc413422-fbc6-441e-a017-9e34fce10cb8.config'
+2026-12-12T06:58:53.3004787Z   ✅  Success - Post actions/checkout@v7
+2026-12-12T06:58:53.3116255Z 🏁  Job failed
+2026-12-12T06:58:57.1963203Z Job 'Quality' failed

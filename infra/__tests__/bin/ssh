@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stands in for ssh in every test (preload.ts puts it first on PATH), so that no
+# test reaches a real host. Runs the line it is given in a real shell whose
+# commands are the fake node's (fake-node.ts), and refuses without one.
+while [ "$1" = -o ]; do shift 2; done
+node="${1#root@}"
+if [ -z "${AF_FAKE_NODE:-}" ]; then
+  echo "a test tried to reach $node" >&2
+  exit 255
+fi
+[ ! -e "$AF_FAKE_NODE/down" ] || { echo "ssh: connect to host $node: No route to host" >&2; exit 255; }
+AF_NODE="$node" PATH="$AF_FAKE_NODE/bin" exec /bin/sh -c "$2"

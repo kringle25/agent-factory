@@ -1,0 +1,19 @@
+# Brings this host to the newest green commit of main (P5.14,
+# docs/runbooks/dispatcher-host.md, "Deploy"). Started every two minutes by the
+# timer beside it. "failed" when a commit could not be deployed or did not pass
+# CI; GET /release of the dispatcher says which.
+[Unit]
+Description=agent-factory deployment
+Documentation=file:///opt/agent-factory/docs/runbooks/dispatcher-host.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# As root and without a sandbox, unlike the others: it installs packages and units.
+WorkingDirectory=/opt/agent-factory
+ExecStart=/usr/local/bin/bun infra/dispatcher/deploy-self.ts
+# A setup takes about two minutes. One that is ended still goes back to the
+# release before, and gets the time for it.
+TimeoutStartSec=30min
+TimeoutStopSec=10min

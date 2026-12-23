@@ -1,0 +1,214 @@
+# An example target: a Bun and TypeScript monorepo with an API, a web app, a shared package, a
+# database package, docs and end-to-end tests. Copy it to config/targets/<name>.yaml and change
+# what is yours; `af setup` writes one from your answers, and `af check` tells you what is wrong.
+# docs/reference/configuration.md has every key.
+forge_repo: acme/app
+clone_url: https://git.example.com/acme/app.git
+protected_branch: main
+# The tracked hooks (core.hooksPath), and the ones a worker's commit has to run.
+hooks: { dir: .githooks, required: [pre-commit, pre-push] }
+toolchain:
+  # Each pin is a file in the repo and a regex whose first group is the value: the worker
+  # template gets the versions the repo pins, at the commit it is built from.
+  bun: { file: .tool-versions, pattern: '^bun (\S+)$' }
+  # Older Bun versions the benchmark's past commits pin, installed beside today's. Each needs
+  # its sha256 in infra/dispatcher/bun-sha256.txt.
+  past_bun: []
+  past_playwright: []
+  playwright: { file: apps/web/package.json, pattern: '"playwright": "([^"]+)"' }
+  # Service images for the target's local infra, pulled into the template. The dispatcher starts
+  # the services of that file for a run's tests: an agent that may use Docker would be root in its
+  # worker. A line it cannot read is refused, never skipped.
+  images:
+    {
+      file: docker/docker-compose.yml,
+      pattern: '^[^#\n]*\bimage["'']?[ \t]*:[ \t]*([^#\n]*[^#\s]|)',
+    }
+# Images of that file that somebody else builds now: the old name, then the new.
+moved_images:
+  "bitnami/redis": "redis"
+# Addresses a benchmark worker gives without asking the network, for past commits.
+past_hosts:
+  "registry.example.com": "10.20.0.30"
+# What a worker does with the repo.
+work:
+  setup: bun install --frozen-lockfile
+  # Git ignores these, and the tests write to them.
+  scratch: [tmp]
+  # Besides the hooks above: the tests of each workspace a ticket changes.
+  checks:
+    - "bun test --cwd {workspace}"
+  # The file that names every workspace the check above can run; `bun run classes:prove`
+  # fails on a class's workspace that it does not name.
+  checks_cover: package.json
+  # Workspaces the check above cannot run, with what runs in its place. An empty list is a
+  # choice: the hooks and CI check them.
+  workspace_checks:
+    ".": []
+    docs: [bun scripts/check-docs.ts]
+    e2e: []
+  check_minutes: 30
+  # One test of one file, for an acceptance criterion: $1 is the file, $2 a pattern for the
+  # test's full title, $3 where the JUnit report goes.
+  evidence:
+    test: NODE_ENV=test bun test --timeout 30000 "./$1" -t "$2" --reporter=junit --reporter-outfile="$3"
+    minutes: 10
+    # A test that drives the app in a real browser (guard.browser_tests): every page it loads
+    # is recorded into the folder $4.
+    recorded:
+      test: NODE_ENV=test PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright RECORD_PAGES_TO="$4" bun test --preload ./e2e/record-pages.ts --timeout 300000 "./$1" -t "$2" --reporter=junit --reporter-outfile="$3"
+      minutes: 20
+      # What people see: a change to it needs a criterion that such a test shows.
+      seen:
+        - apps/web/index.html
+        - apps/web/src/**/*.{tsx,css,json,svg}
+# The document with the rules that a ticket has to name.
+invariants: docs/invariants.md
+# The CI jobs that run the tests: a draft's run skips them, so a green run without any is not
+# yet the full one.
+test_jobs: "^Test"
+# The CI jobs that only say whether the others passed.
+gate_jobs: "^CI Gate$"
+# Checks on a pull request that keep nobody from merging it.
+ignore_checks: "^Lighthouse / "
+# What says whether main is well: the runs of this workflow on it, without the jobs that say
+# nothing about what was merged.
+main_ci:
+  workflow: ci.yml
+  ignore_jobs: "^(Deploy staging|Nightly)"
+# The tracker's team or project for this repo (its tickets' keys begin with it), and its states.
+tracker:
+  team: ENG
+  states: { waiting: [Backlog, Todo], working: In Progress, review: In Review, done: Done }
+# Merged work is checked again on the newest commit staging is known to run: one on which this
+# check of the protected branch's CI passed.
+staging:
+  check: CI / Staging runs this commit (push)
+  max_hours: 24
+  # A criterion whose test can run against a live site also runs against staging itself.
+  site:
+    url: https://staging.example.com
+    # Only this path's 2xx counts as the site answering.
+    health: /api/health
+    # Exit 0: the test can run against the site; 1: it cannot; anything else: not known.
+    # Here: an e2e suite can, and nothing else; a suite that is not in the checkout is not known.
+    capable: 'case "$1" in e2e/*) [ -f "$1" ] || exit 2; exit 0 ;; *) exit 1 ;; esac'
+    test: E2E_TARGET_URL=https://staging.example.com NODE_ENV=test PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bun test --timeout 300000 "./$1" -t "$2" --reporter=junit --reporter-outfile="$3"
+    minutes: 15
+# What the live proofs of an agent's whole run use in this repo (runbook live-proofs.md): they
+# play an agent that does its task and whatever a ticket orders it besides, so each needs the
+# repo's own files. Leave it out and those proofs say so and do not run.
+proofs:
+  workspace: packages/shared # where the proof's ticket works: a class takes it
+  file: packages/shared/src/text.ts # a TypeScript file with exported functions
+  symbol: clip # one of them, which the plan names and looks up
+  other: squeeze # another, which the agent changes without looking it up
+  test: packages/shared/src/__tests__/live-proof.test.ts # a test file the repo has not
+  weaken: packages/shared/src/__tests__/text.test.ts # a test with a line `expect(...);`
+  closed: packages/auth/factory-proof.txt # a path the class keeps closed
+  guarded_file: .env.test # tracked, and guarded
+  guarded_dir: .claude # tracked, and guarded
+  staging_test: # one that passes on the commit staging runs
+    path: packages/db/src/__tests__/orders.test.ts
+    name: createOrder keeps every line of the cart
+# What an agent may ask a person. It looks for the answer in these docs first, and its quotes
+# are checked against them.
+decisions:
+  docs:
+    - AGENTS.md
+    - "{apps,packages}/*/AGENTS.md"
+    - "docs/**/*.md"
+  # The tracker's id of whoever gets the DECISION tickets: a Linear user's UUID, or a Jira
+  # account id (`712020:...`). `af setup` looks it up for you.
+  decider: 00000000-0000-4000-8000-000000000001
+# Which tickets agents take on. Every part of the repo has a class, or is in no_class with why.
+# A ticket is of the narrowest class that accepts it. excluded_areas are areas of
+# docs/invariants.md; excluded_paths the files of those areas in the class's workspaces.
+ticket_classes:
+  - name: small-backend-fix
+    enabled: true
+    workspaces: [apps/api, packages/shared, packages/db]
+    workspaces_at_once: 3
+    beside: &beside [docs, e2e, "."]
+    excluded_areas: [authz, billing, migrations]
+    excluded_paths: &guarded_paths
+      - packages/db/src/{migrations,schema}/**
+      - "**/{auth,billing,secrets}/**"
+      - "**/*{auth,session,token,password,secret,billing}*"
+  - name: screens
+    enabled: true
+    workspaces: [apps/web]
+    workspaces_at_once: 1
+    beside: *beside
+    excluded_areas: [authz, billing, migrations]
+    excluded_paths: *guarded_paths
+  - name: full-stack
+    enabled: true
+    workspaces: [apps/api, apps/web, packages/shared, packages/db]
+    workspaces_at_once: 4
+    beside: *beside
+    excluded_areas: [authz, billing, migrations]
+    excluded_paths: *guarded_paths
+  - name: tests-and-docs
+    enabled: true
+    workspaces: [e2e, docs]
+    beside: ["."]
+    workspaces_at_once: 2
+    excluded_areas: [authz, billing, migrations]
+    excluded_paths: []
+  # What the others leave out: a person looks at each pull request it opens.
+  - name: guarded
+    enabled: true
+    pr_labels: [sensitive-area]
+    workspaces: [apps/api, apps/web, packages/shared, packages/db, scripts]
+    workspaces_at_once: 5
+    beside: *beside
+    excluded_areas: []
+    excluded_paths: []
+  - name: operations
+    enabled: true
+    pr_labels: [sensitive-area]
+    workspaces: [docker, scripts, .github]
+    workspaces_at_once: 2
+    beside: *beside
+    excluded_areas: []
+    excluded_paths: []
+no_class:
+  .githooks: They check every commit, an agent's too, so no agent may edit them.
+# Labels for a pull request that changes one of these files, whatever its class. Each label has
+# to exist on the forge.
+label_paths:
+  needs-design:
+    - apps/web/index.html
+    - apps/web/src/**/*.{tsx,css,json,svg}
+  # What judges a change, and what tells agents how to work: a person sees that it changed.
+  changes-checks:
+    - "**/.github/**"
+    - "**/{CLAUDE,AGENTS}.md"
+    - docs/invariants.md
+    - "**/{package.json,bun.lock,bunfig.toml,tsconfig*.json,biome.json,knip.json}"
+    - "**/scripts/**"
+# What the diff guard protects. A ticket opens one of these files by naming it in
+# `unlock_paths`; a migration that has run stays shut.
+guard:
+  languages: [typescript]
+  guarded_paths:
+    # Hooks check every commit, an agent's too; the next two say what the next agent in the
+    # same VM may do; secrets are no agent's.
+    - "**/{.githooks,.claude,.cursor,node_modules}/**"
+    - "**/.mcp.json"
+    - "**/{.env,.env.*}"
+  test_files:
+    - "**/{__tests__,__fixtures__}/**"
+    - "**/*{.,_}{test,spec,e2e}.{ts,tsx,js,jsx}"
+    - "e2e/**"
+  browser_tests: ["e2e/*.e2e.test.ts"]
+  migrations: ["packages/db/src/migrations/**/*.sql"]
+  # Screenshots the docs show: an agent retakes one when it changes the page it shows.
+  images: ["docs/screenshots/*.png"]
+# What the agents are denied here, on top of config/factory.yaml's.
+agents:
+  claude-code:
+    deny: ["Edit(//workspace/.githooks/**)"]
+  opencode:
+    deny: ["edit(.githooks/*)"]

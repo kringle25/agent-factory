@@ -1,0 +1,5 @@
+# The one release of Proxmox's backup client that setup.sh installs, and the
+# sha256 of its package as the index of the repository has it
+# (download.proxmox.com/debian/pbs-client, trixie, main, amd64). Their index
+# keeps old releases, so this stays installable after a newer one is out.
+4.2.8-1 4859120ec0ae06b94017ffa742d0bd20b8cda192f0ad5aa77378efefd8a10c16

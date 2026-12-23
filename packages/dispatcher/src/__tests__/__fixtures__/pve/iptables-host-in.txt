@@ -1,0 +1,23 @@
+*nat
+COMMIT
+*raw
+COMMIT
+*filter
+-A PVEFW-HOST-IN -i lo -j ACCEPT
+-A PVEFW-HOST-IN -m conntrack --ctstate INVALID -j DROP
+-A PVEFW-HOST-IN -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A PVEFW-HOST-IN -m conntrack --ctstate INVALID,NEW -j PVEFW-smurfs
+-A PVEFW-HOST-IN -p 2 -j RETURN
+-A PVEFW-HOST-IN -i agents -p udp -m udp --dport 67 -j RETURN
+-A PVEFW-HOST-IN -i agents -j DROP
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v4 src -m tcp --dport 8006 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v4 src -m tcp --dport 5900:5999 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v4 src -m tcp --dport 3128 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v4 src -m tcp --dport 22 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v4 src -m tcp --dport 60000:60050 -j RETURN
+-A PVEFW-HOST-IN -s 10.20.0.103/32 -d 10.20.0.106/32 -p udp -m udp --dport 5404:5405 -j RETURN
+-A PVEFW-HOST-IN -s 10.20.0.104/32 -d 10.20.0.106/32 -p udp -m udp --dport 5404:5405 -j RETURN
+-A PVEFW-HOST-IN -s 10.20.0.113/32 -d 10.20.0.106/32 -p udp -m udp --dport 5404:5405 -j RETURN
+-A PVEFW-HOST-IN -j RETURN
+-A PVEFW-HOST-IN -m comment --comment "PVESIG:Example4ipv4signature0000A"
+COMMIT

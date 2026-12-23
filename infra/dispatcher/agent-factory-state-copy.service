@@ -1,0 +1,39 @@
+# Copies the state file to the backup server (P5.16, docs/runbooks/state-copies.md).
+# Started by the timer beside it. The alerts look at what it leaves.
+[Unit]
+Description=Copy of the agent-factory state
+Documentation=file:///opt/agent-factory/docs/runbooks/state-copies.md
+Wants=network-online.target
+After=network-online.target
+# Nothing can be copied before the operator has put it there; the alerts say so.
+ConditionFileNotEmpty=/etc/agent-factory/secrets/state-copies.token
+
+[Service]
+Type=oneshot
+User=dispatcher
+Group=dispatcher
+WorkingDirectory=/opt/agent-factory
+ExecStart=/usr/local/bin/bun infra/dispatcher/state-copies.ts copy
+TimeoutStartSec=10min
+
+# The same sandbox as the dispatcher's unit, checked by setup.sh.
+# sandbox:begin
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/agent-factory
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+CapabilityBoundingSet=
+UMask=0077
+# sandbox:end

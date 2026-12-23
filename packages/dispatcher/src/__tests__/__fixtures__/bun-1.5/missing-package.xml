@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="0" failures="1" skipped="0" time="0.117715">
+  <testsuite name="f.test.ts" file="f.test.ts" tests="1" assertions="0" failures="1" skipped="0" time="0.071038" hostname="host.example.com" timestamp="2026-12-23T00:00:00.000Z">
+    <testcase name="(unhandled error)" classname="" time="0" file="f.test.ts" assertions="0">
+      <failure type="ResolveMessage" message="Cannot find package &apos;no-such-package-af&apos; from &apos;/w/f.test.ts&apos;">error: Cannot find package &apos;no-such-package-af&apos; from &apos;/w/f.test.ts&apos;&#10;</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

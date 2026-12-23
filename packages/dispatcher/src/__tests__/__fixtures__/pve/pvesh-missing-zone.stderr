@@ -1,0 +1,3 @@
+400 Parameter verification failed.
+zone: could not find zone 'nozone'
+pvesh get <api_path> [OPTIONS] [FORMAT_OPTIONS]

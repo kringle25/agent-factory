@@ -1,0 +1,80 @@
+{
+  "ok": {
+    "exitCode": 0,
+    "stopped": false
+  },
+  "turns": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "budget": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "time": {
+    "exitCode": 0,
+    "stopped": true
+  },
+  "time-while-retrying": {
+    "exitCode": 0,
+    "stopped": true
+  },
+  "rate-limit": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "rate-limit-later": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "server-error": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "overloaded": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "no-connection": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "used-up-5-hours": {
+    "exitCode": 1,
+    "stopped": false,
+    "until": 1797085313000
+  },
+  "used-up-week": {
+    "exitCode": 1,
+    "stopped": false,
+    "until": 1797085313000
+  },
+  "sign-in": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "revoked": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "no-credit": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "no-model": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "bad-request": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "refusal": {
+    "exitCode": 1,
+    "stopped": false
+  },
+  "answer-too-long": {
+    "exitCode": 1,
+    "stopped": false
+  }
+}

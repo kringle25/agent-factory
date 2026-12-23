@@ -1,0 +1,21 @@
+*raw
+COMMIT
+*filter
+-A PVEFW-HOST-IN -i lo -j ACCEPT
+-A PVEFW-HOST-IN -m conntrack --ctstate INVALID -j DROP
+-A PVEFW-HOST-IN -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A PVEFW-HOST-IN -p ipv6-icmp -m icmp6 --icmpv6-type 133 -j RETURN
+-A PVEFW-HOST-IN -p ipv6-icmp -m icmp6 --icmpv6-type 134 -j RETURN
+-A PVEFW-HOST-IN -p ipv6-icmp -m icmp6 --icmpv6-type 135 -j RETURN
+-A PVEFW-HOST-IN -p ipv6-icmp -m icmp6 --icmpv6-type 136 -j RETURN
+-A PVEFW-HOST-IN -p 2 -j RETURN
+-A PVEFW-HOST-IN -i agents -p udp -m udp --dport 67 -j RETURN
+-A PVEFW-HOST-IN -i agents -j DROP
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v6 src -m tcp --dport 8006 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v6 src -m tcp --dport 5900:5999 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v6 src -m tcp --dport 3128 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v6 src -m tcp --dport 22 -j RETURN
+-A PVEFW-HOST-IN -p tcp -m set --match-set PVEFW-0-management-v6 src -m tcp --dport 60000:60050 -j RETURN
+-A PVEFW-HOST-IN -j RETURN
+-A PVEFW-HOST-IN -m comment --comment "PVESIG:Example6ipv6signature0000A"
+COMMIT

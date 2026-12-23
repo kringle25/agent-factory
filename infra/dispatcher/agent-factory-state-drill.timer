@@ -1,0 +1,12 @@
+# The daily drill of the newest copy (P5.16). Installed and enabled by setup.sh.
+[Unit]
+Description=Daily drill of the newest copy of the agent-factory state
+
+[Timer]
+# In the nodes' time zone (the container runs on UTC), clear of their backups at 02:00.
+OnCalendar=*-*-* 03:30:00
+# One missed while the host was down runs when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

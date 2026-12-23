@@ -1,0 +1,13 @@
+# Weekly worker template rebuild (P2.5). Installed and enabled by setup.sh.
+[Unit]
+Description=Weekly agent-factory worker template rebuild
+
+[Timer]
+# In the nodes' time zone (the container runs on UTC), after their nightly
+# backups, which start at 02:00 and 03:00.
+OnCalendar=Sun *-*-* 04:00:00
+# A rebuild missed while the host was down runs when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

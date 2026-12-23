@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a26a7d-ba73-7742-86e4-d1cf6f54acb4"}
+{"type":"turn.started"}
+{"type":"error","message":"You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 4:41 PM."}
+{"type":"turn.failed","error":{"message":"You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 4:41 PM."}}

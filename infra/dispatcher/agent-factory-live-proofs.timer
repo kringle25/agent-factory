@@ -1,0 +1,13 @@
+# Nightly live proofs (P5.12). Installed and enabled by setup.sh.
+[Unit]
+Description=Nightly agent-factory live proofs
+
+[Timer]
+# In the nodes' time zone (the container runs on UTC), after their backups and
+# Sunday's template rebuild at 04:00. CI's daily run, which reads the result, is later.
+OnCalendar=*-*-* 05:30:00
+# Those missed while the host was down run when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

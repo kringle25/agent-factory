@@ -1,0 +1,123 @@
+# The benchmark's cases (docs/runbooks/benchmark.md): tickets of the past, each with the commit
+# before its fix and the tests that came with the fix. An agent gets the title and the
+# description; the rest decides about its work, and no worker it is in has any of it.
+# `bun run benchmark:draft <pull request>` writes a new one from work that a person had to
+# rewrite.
+#
+# These are examples, with made-up commits: replace them with tickets of your own repo's
+# past, whose base and fix are real commits there (`bun run benchmark:cases` proves each).
+#
+# A description says what has to be right, and neither where nor how. A change to anything but
+# `from` makes it another case, which has to be proven and played again.
+#
+# A case is held to the checks that the target has today. One that came after its base nobody
+# could pass there, so `checks_since` has the commit that brought it, and it is left out for
+# cases of before.
+checks_since:
+  "bun scripts/check-docs.ts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+cases:
+  - id: empty-list-is-not-an-error
+    class: small-backend-fix
+    base: "1111111111111111111111111111111111111111"
+    fix: "2222222222222222222222222222222222222222"
+    title: The projects list answers 500 when there are no projects
+    description: |
+      A new account has no projects yet. Opening the projects page shows "Something went
+      wrong", because the API answers 500 to GET /api/projects when the list is empty. It
+      should answer 200 with an empty list.
+
+      ```agent
+      workspace: apps/api
+      acceptance:
+        - "GET /api/projects for an account with no projects answers 200 with an empty list"
+        - "GET /api/projects for an account with projects still lists them"
+      invariants: none
+      out_of_bounds: none
+      ```
+    checks:
+      - path: apps/api/src/__tests__/projects.test.ts
+        name: "an account with no projects gets an empty list"
+  - id: last-page-is-not-empty
+    class: small-backend-fix
+    base: "5555555555555555555555555555555555555555"
+    fix: "6666666666666666666666666666666666666666"
+    title: The last page of the projects list is always empty
+    description: |
+      With 25 projects and pages of 10, the API says there are 3 pages, but page 3 comes back
+      empty: the offset counts from 1 where it should count from 0, so every page skips the
+      first project of its range and the last ones are never shown.
+
+      ```agent
+      workspace: apps/api
+      acceptance:
+        - "With 25 projects and pages of 10, pages 1, 2 and 3 have 10, 10 and 5 projects, none twice"
+        - "A page past the last one is an empty list, not an error"
+      invariants: none
+      out_of_bounds: none
+      ```
+    checks:
+      - path: apps/api/src/__tests__/projects.test.ts
+        name: "every project is on exactly one page"
+  - id: names-are-trimmed
+    class: small-backend-fix
+    base: "9999999999999999999999999999999999999999"
+    fix: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    title: A project named with spaces around it cannot be found by its name
+    description: |
+      "  Website " is saved as typed, so a search for "Website" finds nothing, and two projects
+      can be called "Website" and "Website ". A project's name should be saved without the
+      spaces around it.
+
+      ```agent
+      workspace: apps/api
+      acceptance:
+        - "A project created or renamed with spaces around its name is saved without them"
+        - "A name that is only spaces is refused, as an empty one is"
+      invariants: none
+      out_of_bounds: none
+      ```
+    checks:
+      - path: apps/api/src/__tests__/projects.test.ts
+        name: "a project's name is saved trimmed"
+  - id: archived-projects-stay-hidden
+    class: full-stack
+    base: "7777777777777777777777777777777777777777"
+    fix: "8888888888888888888888888888888888888888"
+    title: Archived projects come back in the list after a reload
+    description: |
+      Archiving a project hides it from the list, but after a reload it is back. The web app
+      hides it on its own; the API has no archived state and returns it still.
+
+      ```agent
+      workspace: [apps/api, apps/web, packages/db]
+      acceptance:
+        - "An archived project is not in GET /api/projects, before or after a reload"
+        - "The projects page shows the archived project no more once it is archived"
+      invariants: none
+      out_of_bounds: none
+      ```
+    checks:
+      - path: apps/api/src/__tests__/projects.test.ts
+        name: "an archived project is not listed"
+  - id: save-button-says-what-it-does
+    class: screens
+    base: "3333333333333333333333333333333333333333"
+    fix: "4444444444444444444444444444444444444444"
+    title: The settings page's button says "Submit" where it saves
+    description: |
+      On the settings page the button that saves the form says "Submit". People are not sure
+      whether it sends something somewhere. It should say "Save changes", and be disabled
+      while nothing has changed.
+
+      ```agent
+      workspace: apps/web
+      acceptance:
+        - "The settings form's button reads Save changes"
+        - "The button is disabled until a field has changed"
+      invariants: none
+      out_of_bounds: none
+      ```
+    checks:
+      - path: apps/web/src/__tests__/settings.test.tsx
+        name: "the save button reads Save changes and waits for a change"

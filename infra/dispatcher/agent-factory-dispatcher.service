@@ -1,0 +1,48 @@
+# The agent-factory dispatcher (D9). Installed, enabled and started by
+# infra/dispatcher/setup.sh.
+[Unit]
+Description=agent-factory dispatcher
+Documentation=file:///opt/agent-factory/docs/runbooks/dispatcher-host.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=dispatcher
+Group=dispatcher
+WorkingDirectory=/opt/agent-factory
+EnvironmentFile=/etc/agent-factory/dispatcher.env
+# Live proofs that the host went down with left their pause. Those that run keep it.
+ExecStartPre=-/usr/local/bin/bun infra/dispatcher/prove-all.ts resume
+ExecStart=/usr/local/bin/bun packages/dispatcher/src/main.ts
+Restart=on-failure
+RestartSec=10
+# A stop ends the runs where they can go on later, and destroys their workers.
+TimeoutStopSec=5min
+
+# The process holds the factory's credentials; give it as little as possible.
+# setup.sh runs a probe under exactly the lines between these markers, so
+# keep every sandbox setting inside them.
+# sandbox:begin
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/agent-factory
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+CapabilityBoundingSet=
+UMask=0077
+# sandbox:end
+
+[Install]
+WantedBy=multi-user.target

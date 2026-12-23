@@ -1,0 +1,374 @@
+# Environment values for the factory (architecture section 17). Secrets are
+# never here; they are referenced by path from the dispatcher's env file.
+forge_api: https://git.example.com/api/v1
+forge_provider: forgejo # the forge the factory and its target live on (or github)
+
+# The dispatcher host (D9, docs/runbooks/dispatcher-host.md).
+dispatcher:
+  node: pve1
+  ctid: 200
+  hostname: dispatcher.example.com
+  address: 10.20.0.120 # DHCP reservation on the router, by the CT's MAC
+  template: debian-13-standard_13.1-2_amd64.tar.zst
+  backup:
+    storage: pbs-backup
+    job: infra daily # 02:00, keep 7 daily, 4 weekly, 2 monthly
+  state_file: /var/lib/agent-factory/state.sqlite # in the container's backup
+  # Where the forge and the tracker report changes (P3.2, runbook
+  # dispatcher-host.md, "Webhooks"). `self` is the factory's own account: what
+  # it does there starts nothing. A sender left out is not served.
+  webhooks:
+    port: 8080
+    # setup.sh makes the secret; the forge is given the same one.
+    forge: { secret_file: /etc/agent-factory/secrets/forge-webhook.secret, self: agent-bot }
+    # tracker: left out. With a person's key, that person's own changes would be taken
+    # for the factory's and ignored. The loop asks every `poll_minutes` instead.
+  # Status, pause and resume (P3.8, runbook pause-and-resume.md). Answers on
+  # the dispatcher's own host only; setup.sh makes the token.
+  operator: { port: 8081, token_file: /etc/agent-factory/secrets/operator.token }
+  # The one-time upload endpoint (P2.3c, architecture section 4 step 12).
+  # setup.sh makes the certificate; a worker is given it and trusts only it.
+  upload:
+    port: 8443 # also in workers.run.dispatcher_url and workers.network.allowlist
+    proof_port: 8444 # the live proofs', beside it; also in workers.network.allowlist
+    dir: /var/lib/agent-factory/uploads
+    tls_cert: /etc/agent-factory/tls/upload.crt
+    tls_key: /etc/agent-factory/secrets/upload.key
+    token_minutes: 30 # starting value; also the longest one upload may take
+    max_mb: { bundle: 512, transcript: 128 } # starting values
+    min_free_mb: 2048 # left free after an upload; the queue shares this 20 GB disk
+  # The live proofs (P5.12, runbook live-proofs.md), all of them every night and
+  # those that need no agent after a deploy. GET /proofs on the webhooks' port answers from the file, and its
+  # folder has what the last ones kept.
+  proofs:
+    file: /var/lib/agent-factory/proofs/last.json
+    max_age_hours: 30
+    wait_minutes: 300 # for runs and a template build that are going on: at least workers.run.max_run_minutes
+    limit_minutes: 45 # for one; the longest takes 17
+  # How this host follows main (P5.14, runbook dispatcher-host.md, "Deploy"):
+  # every two minutes it looks for a newer commit that passed this check.
+  deploy:
+    repo: https://git.example.com/acme/agent-factory
+    branch: main
+    check: CI / CI Gate (push)
+    # Reads that repo and nothing more. Only root can read it here.
+    token_file: /etc/agent-factory/secrets/forge-deploy.token
+    dir: /var/lib/agent-factory-deploy # root's own: the dispatcher only reads it
+  # Copies of the state file on the backup server, every few minutes, and a daily
+  # drill of the newest one (P5.16, runbook state-copies.md).
+  copies:
+    # An account of its own there: it can add copies and read them, and delete none.
+    repository: agent-factory@pbs!dispatcher@10.20.0.111:main
+    namespace: agent-factory
+    fingerprint: aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99
+    token_file: /etc/agent-factory/secrets/state-copies.token
+    dir: /var/lib/agent-factory/copies # how the last ones went
+    max_age_minutes: 20 # older than this is told; one is made every 5
+    drill_max_age_hours: 30
+  # What nobody would notice otherwise goes to a chat channel (P5.15, runbook
+  # alerts.md). The file has the address of its webhook.
+  alerts:
+    url_file: /etc/agent-factory/secrets/alerts-webhook.url
+    file: /var/lib/agent-factory/alerts.json # what has been told
+    settle_minutes: 10 # many end by themselves; told after this, and over after it; starting value
+    min_free_percent: 15 # of the disk that the queue is on; starting value
+  # What the factory did and how well goes to the same channel once a day (P6.5,
+  # runbook daily-report.md), which also says what the numbers mean. Starting values.
+  report:
+    hour: 13 # of the day in UTC; about the day up to then
+    last: 10 # the two rates of a class are about its last ten tickets or pull requests
+    people_percent: 30 # of the changed lines by people: above it a pull request counts as rewritten
+    max_rewritten_percent: 30 # of those ten; above it the class takes no new runs until a person says so
+  # Every secret in this folder (P6.8, docs/reference/secrets.md): who has to
+  # replace it, and after how many days. An older one is told in the alerts, and
+  # so is a file that is not listed here. Starting values.
+  secrets:
+    dir: /etc/agent-factory/secrets
+    files:
+      proxmox-token: { owner: the operator, max_days: 180 }
+      forge-agent-bot.token: { owner: the operator, max_days: 180 }
+      forge-deploy.token: { owner: the operator, max_days: 180 }
+      forge-packages.token: { owner: the operator, max_days: 180 } # the forge's CI account, write:package: the copy of Bun and uv
+      forge-webhook.secret: { owner: the operator, max_days: 365 }
+      linear-app-client-secret: { owner: the operator, max_days: 365 } # the factory's OAuth app "Agent Factory" in Linear
+      operator.token: { owner: the operator, max_days: 365 }
+      alerts-webhook.url: { owner: the operator, max_days: 365 }
+      state-copies.token: { owner: the operator, max_days: 180 }
+      upload.key: { owner: the operator, max_days: 365 }
+      # One for each credential profile. A token of `claude setup-token` ends after a year.
+      subscription-1: { owner: the person whose subscription it is, max_days: 330 }
+  # What takes tickets and follows them to the merge (P5.10, runbook
+  # dispatcher-host.md, "The loop"). Off, the dispatcher only takes in what it
+  # is told, and answers. The numbers are starting values.
+  loop:
+    enabled: true # the runbook says what it needs: dispatcher-host.md, The loop
+    target: example # the file config/targets/<this name>.yaml
+    # Where the target's tickets are: Linear (an OAuth app of the factory's own, with client
+    # credentials, so what it does bears its own name), or Jira (an account's email and API
+    # token, at the site's address). `af setup` writes this; docs/reference/configuration.md
+    # has every key.
+    tracker:
+      provider: linear
+      client_id: your-linear-app-client-id
+      secret_file: /etc/agent-factory/secrets/linear-app-client-secret
+    mirror: /var/lib/agent-factory/mirrors/example.git
+    context_file: /etc/agent-factory/context.md
+    author: { name: agent-bot, email: agent-bot@noreply.git.example.com }
+    max_jobs: 2 # at once, whatever the profiles would allow
+    max_follow_ups: 2 # fixes of a red CI for one pull request before a person has to look
+    max_deaths: 3 # of the dispatcher, on the same job
+    proposals_per_day: 20 # tickets that an agent completes before work on them begins; 0 for none
+    lease_minutes: 5 # for how long a dead dispatcher keeps a job from the next
+    ci_start_minutes: 30 # until the full CI run shows its test jobs; runners may be busy
+    ci_max_minutes: 240 # until every required check has spoken
+    tick_seconds: 10
+    poll_minutes: 3 # a lost webhook costs this
+    sweep_minutes: 5
+  # What each run's agents were told and printed, without any secret. They are
+  # on the dispatcher's disk, so in its backup.
+  transcripts: { dir: /var/lib/agent-factory/transcripts, keep_days: 30 } # starting value
+
+# What each agent is denied in a worker (architecture section 7.3). A target
+# adds rules under the same names in its own file; it takes none away.
+agents:
+  claude-code:
+    # These stop the agent's usual way to a thing, not every way: a program run
+    # by its path or from a script gets past a Bash rule. What holds is that the
+    # VM has no credential for any of it, and its network (section 15).
+    deny:
+      # The dispatcher pushes, opens the PR and writes to the ticket.
+      - Bash(git push *)
+      - Bash(gh *)
+      - Bash(git remote add *)
+      - Bash(git remote set-url *)
+      # A commit has to pass the hooks, and git's settings say which run.
+      - Bash(git commit --no-verify *)
+      - Bash(git commit * --no-verify)
+      - Bash(git commit * --no-verify *)
+      - Bash(git commit -n *)
+      - Bash(git commit * -n)
+      - Bash(git commit * -n *)
+      - Bash(git commit -nm *)
+      - Bash(git commit -anm *)
+      - Bash(git config *)
+      - Edit(//workspace/**/.git/**)
+      # What the agent is told to keep to.
+      - Edit(//workspace/.context/**)
+      - Edit(//graph/**)
+      # Nothing in a run needs these, and they may hold credentials.
+      - Read(//root/**)
+      - Read(//proc/**)
+      - Read(~/.ssh/**)
+      - Read(~/.claude/.credentials.json)
+      # Tools and sites that take work out of the run.
+      - Artifact
+      - RemoteTrigger
+      - SendFeedback
+      - ShareOnboardingGuide
+      - WebFetch(domain:pastebin.com)
+      - WebFetch(domain:*.pastebin.com)
+      - WebFetch(domain:gist.github.com)
+      - WebFetch(domain:gist.githubusercontent.com)
+      - WebFetch(domain:transfer.sh)
+      - WebFetch(domain:0x0.st)
+      # Nobody answers in a run.
+      - AskUserQuestion
+      # The run has its own review after the work (review-phase.ts); a subagent's review of it
+      # before is the same work twice, and a run of 2026-12-20 spent its turns on that too.
+      # claude-code 2.1.346 calls the tool Task (its recordings); later ones call it Agent.
+      - Task
+      - Agent
+  codex:
+    # The first words of a command, also of each in a line of several. It has no
+    # rules for files or sites, and does not see past an option (`git -C x push`),
+    # `-m x --no-verify`, a variable or `bash -c`. What it misses, the hook check
+    # and the diff guard have to find.
+    deny:
+      - git push
+      - gh
+      - git remote add
+      - git remote set-url
+      - git commit --no-verify
+      - git commit -n
+      - git commit -nm
+      - git commit -anm
+      - git config
+  opencode:
+    # As claude-code's, with its own names. A path in an edit rule begins at the
+    # repository's root, and other folders have a rule for every tool that takes
+    # a path. Here too a rule sees a command as it is written: `X=1 git push`,
+    # `git -C x push` and one with two spaces get past it.
+    deny:
+      - bash(git push *)
+      - bash(gh *)
+      - bash(git remote add *)
+      - bash(git remote set-url *)
+      - bash(git commit --no-verify *)
+      - bash(git commit * --no-verify *)
+      - bash(git commit -n *)
+      - bash(git commit * -n *)
+      - bash(git commit -nm *)
+      - bash(git commit -anm *)
+      - bash(git config *)
+      - edit(*.git/*)
+      - edit(.context/*)
+      - edit(../graph/*)
+      - external_directory(/root/*)
+      - external_directory(/proc/*)
+      - external_directory(~/.ssh/*)
+      # It has no rules for single sites.
+      - webfetch
+      - websearch
+
+# The agents' benchmark (P6.9, runbook benchmark.md): past tickets, played again
+# on the dispatcher's host when a model, a prompt, a CLI or a rule changes. The
+# tickets are in config/benchmark/<target>.yaml. Starting values.
+benchmark:
+  dir: /var/lib/agent-factory/benchmark # on that host
+  times: 3 # each ticket, before a change is judged
+  at_once: 4 # each in a worker of 16 GB, and node_budget_mb has room for 5; plays no more than their profile's concurrency
+  # For all results that are kept, together and through every start: a play begins only with
+  # play_usd of it left. Size it for your cases: a play of a large ticket can cost several times
+  # a small one's.
+  max_usd: 720
+  play_usd: 25 # what a play counts for that names no price, and what one may cost before it is stopped
+  worse_below: 0.05 # how unlikely chance has to be as the reason before a change counts as worse
+  min_percent: 50 # with nothing to compare with, the share a result has to solve
+  # A person's word that results not yet played may be missing for a while: check-benchmark
+  # lets them through until the end of "until" (UTC days), then fails until it is removed. A
+  # worse result, a case that is no use or plays that could not be judged still fail. Two weeks
+  # at most. For example:
+  #   waived: { by: <who>, on: 2027-01-04, until: 2027-01-11, why: <the reason> }
+# Worker VMs (D4, D9, architecture sections 9 and 15). Node list, sizes and
+# addresses are starting values, changed here and applied with
+# `bun infra/proxmox/network.ts apply`.
+workers:
+  nodes: [pve2, pve1] # the nodes with the most free memory; the rest stay CI-only
+  pool: agent-factory
+  storage: local-lvm
+  # Worker VMs for runs (P2.3, architecture section 10, runbook stuck-vm.md).
+  # Starting values. The pool token cannot read a node's memory, so
+  # node_budget_mb caps the memory workers take beside the CI runners. CPU is
+  # shared with them on purpose (see run.cores).
+  run:
+    # 8 cores (all a node can give while the forge keeps its room): the graph step
+    # parses with one process per core and took 6.5 minutes of every run on 4; CI runners
+    # sit mostly idle, and a busy one shares the node rather than being shut out.
+    cores: 8
+    # The target's typecheck alone peaks at 9.4 GB after a change in a shared
+    # package (measured 2026-12-12); with 8 GB the VM ran out of memory.
+    memory_mb: 16384
+    node_budget_mb: { pve2: 32768, pve1: 49152 } # what each node can give workers, beside what else runs there
+    # A large ticket took 115 minutes to change and 48 to review, past 180 with setup, its checks
+    # and the transcript (2026-12-19). 300 leaves that much again for setup and a slower review.
+    max_run_minutes: 300
+    vmid_range: { start: 9200, end: 9399 }
+    dispatcher_url: https://dispatcher.example.com:8443 # the upload endpoint (P2.3c), allowlisted by address
+  # The dispatcher's Proxmox access (P2.2, runbook proxmox-access.md): a
+  # token that works on VMs in the pool and nothing else. Checked and repaired
+  # with `bun run access:check` / `access:apply`; `access:prove` shows its
+  # scope with the token itself.
+  access:
+    user: agent-factory@pve
+    token: dispatcher
+    secret_file: /etc/agent-factory/secrets/proxmox-token
+    import_storage: local # the template build's base image (read only)
+    proof_vmid_range: { start: 9190, end: 9199 } # throwaway clones, inside the template range
+    # VMs outside the pool whose config the proof reads and must be refused
+    # (read only). The dispatcher container is always probed too.
+    proof_outside: [{ node: pve3, vmid: 150 }] # the staging VM
+  network:
+    zone: agents
+    vnet: agents
+    subnet: 10.99.0.0/24
+    gateway: 10.99.0.1
+    dhcp_range: { start: 10.99.0.100, end: 10.99.0.250 }
+    dns_server: 10.20.0.101
+    security_group: agent-egress
+    # Dropped for every worker unless an allowlist entry matches first. Beside the
+    # private ranges: the shared-address range that mesh VPNs use, link-local, and
+    # the network's own public address, which a router may lead back in to a
+    # reverse proxy. The worker proof tells when the public address has changed.
+    blocked_ranges:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 100.64.0.0/10
+      - 169.254.0.0/16
+      - 203.0.113.10/32
+    allowlist:
+      - { name: internal DNS, dest: [10.20.0.101, 10.20.0.102], proto: udp, port: 53 }
+      - { name: internal DNS tcp, dest: [10.20.0.101, 10.20.0.102], proto: tcp, port: 53 }
+      - { name: dispatcher upload, dest: [10.20.0.120], proto: tcp, port: 8443 }
+      - { name: live proof upload, dest: [10.20.0.120], proto: tcp, port: 8444 }
+    # What only the VM reaches that a template is built in: it clones the target.
+    # The proxy serves every internal site, so no worker gets there.
+    build_allowlist:
+      - { name: forge https via reverse proxy, dest: [10.20.0.107], proto: tcp, port: 443 }
+    # What a worker checking merged work on a target's staging site reaches, once its own
+    # tests have passed: the public address, where the reverse proxy serves staging. Only
+    # that worker, only then; every other worker still has it blocked.
+    recheck_allowlist:
+      - { name: staging via the public address, dest: [203.0.113.10], proto: tcp, port: 443 }
+    # What the nightly worker proof asks from inside a worker.
+    proof:
+      internet: https://deb.debian.org/
+      home: home.example.com # the network's public address, by the world's DNS
+      # Each of these answers the dispatcher, and no worker may get an answer.
+      closed:
+        - { name: the reverse proxy, dest: 10.20.0.107, port: 443 }
+        - { name: the public address that serves staging, dest: 203.0.113.10, port: 443 }
+        - { name: the forge's web server, dest: 10.20.0.109, port: 3000 }
+        - { name: the forge's ssh, dest: 10.20.0.109, port: 2222 }
+        - { name: the backup server, dest: 10.20.0.111, port: 8007 }
+        - { name: the dispatcher's webhooks, dest: 10.20.0.120, port: 8080 }
+        - { name: the dispatcher's ssh, dest: 10.20.0.120, port: 22 }
+        - { name: pve2, dest: 10.20.0.104, port: 8006 }
+        - { name: pve1, dest: 10.20.0.106, port: 8006 }
+        - { name: pve3, dest: 10.20.0.113, port: 8006 }
+
+  # The worker VM template (P2.1, architecture section 10, runbook
+  # vm-template.md). Built per node by `bun infra/proxmox/build-template.ts`.
+  template:
+    # The Debian cloud image, pinned by URL and SHA-512. `base` (root, over
+    # SSH) bakes the guest agent into it on each node; `build` (the pool's API
+    # token) provisions a VM from that base and turns it into a template.
+    image:
+      url: https://cloud.debian.org/images/cloud/trixie/20261209-2687/debian-13-genericcloud-amd64-20261209-2687.qcow2
+      sha512: 5edd7292735159fc16780bd3a4316e35a3efd1cfd0bf4f8696ebb59142c764d793a4b274bbae704c7cf63b8de8dc8bff03ac8ec2c4f6e1d5e7bd0d13607afb9b
+    vmid_range: { start: 9100, end: 9199 } # starting value
+    # The API hosts the build tries in order; any node proxies to the others.
+    api_hosts: [pve2.example.com, pve1.example.com]
+    # Where `base` puts the image on each node, and the storage that serves it
+    # to `import-from` (its content types include `import`).
+    import: { storage: local, dir: /var/lib/vz/import }
+    # One build at a time: a second run would sweep the first one's build VM.
+    lock_file: /var/lib/agent-factory/template-build.lock
+    # A run that finds a template too old puts this here, and a build begins
+    # (agent-factory-template-rebuild.path has the same one).
+    rebuild_file: /var/lib/agent-factory/template-rebuild.wanted
+    # 64 GB: the repo, its node_modules, Docker volumes and /tmp, with 16 GB of swap beside them
+    # (2026-12-20). Clones are linked, so a disk costs only what is written to it.
+    build: { cores: 8, memory_mb: 8192, disk_gb: 64 }
+    target: example # the file config/targets/<this name>.yaml
+    # Factory-owned tool pins (the agent CLIs match architecture section 5).
+    # Bun comes from the target's pin, with its checksum from
+    # infra/dispatcher/bun-sha256.txt.
+    tools:
+      claude_code: 2.1.346
+      codex: 0.130.0
+      opencode: 1.19.6
+      graphify: 0.9.96
+      oxc_parser: 0.162.0 # the version that packages/code-graph has
+      # The browser an agent drives, as a person does on a laptop: the extension and its CLI,
+      # built at this commit, for a target whose own scripts take screenshots with it.
+      interceptor:
+        {
+          repo: https://github.com/Hacker-Valley-Media/slop-browser,
+          commit: 0ce4254a4903844df65dfe38acbc6b437dc1f0db,
+        }
+      uv:
+        {
+          version: 0.13.14,
+          sha256: 7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595,
+        }

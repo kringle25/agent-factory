@@ -1,0 +1,66 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "includeEntryExports": true,
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/check-audit-canary.ts",
+        "scripts/check-benchmark.ts",
+        "scripts/check-breaks.ts",
+        "scripts/check-coverage.ts",
+        "scripts/check-deployed.ts",
+        "scripts/check-docs.ts",
+        "scripts/check-em-dash.ts",
+        "scripts/check-live-proofs.ts",
+        "scripts/check-quality-parity.ts",
+        "scripts/check-reference.ts",
+        "scripts/check-secrets.ts",
+        "scripts/check-shell.ts",
+        "scripts/check-tests-registered.ts",
+        "scripts/quality-checks.ts",
+        "packages/adapters/src/selftest.ts",
+        "packages/qa-guard/src/selftest.ts",
+        "infra/dispatcher/deploy.ts",
+        "infra/dispatcher/deploy-self.ts",
+        "infra/dispatcher/smoke.ts",
+        "infra/af.ts",
+        "infra/dispatcher/context.ts",
+        "infra/dispatcher/prove-all.ts",
+        "infra/dispatcher/benchmark.ts",
+        "infra/dispatcher/play.ts",
+        "infra/dispatcher/draft.ts",
+        "infra/dispatcher/operate.ts",
+        "infra/dispatcher/state-copies.ts",
+        "infra/proxmox/network.ts",
+        "infra/proxmox/access.ts",
+        "infra/proxmox/workers.ts",
+        "infra/proxmox/build-template.ts",
+        "infra/live/record-agent.ts",
+        "infra/live/prove-agent.ts",
+        "infra/live/prove-attacks.ts",
+        "infra/live/prove-bot.ts",
+        "infra/live/prove-classes.ts",
+        "infra/live/prove-graph.ts",
+        "infra/live/prove-copies.ts",
+        "infra/live/prove-setup.ts",
+        "infra/live/prove-staging.ts",
+        "infra/live/prove-steps.ts"
+      ],
+      "project": ["scripts/**/*.ts", "infra/**/*.ts"],
+      "ignoreBinaries": [
+        "apt-get",
+        "dpkg",
+        "flock",
+        "install",
+        "openssl",
+        "proxmox-backup-manager",
+        "runuser",
+        "sha256sum",
+        "shellcheck"
+      ]
+    },
+    "packages/*": {
+      "project": ["src/**/*.{ts,tsx,mts,cts}"]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="0" failures="1" skipped="0" time="0.027016">
+  <testsuite name="a.test.ts" file="a.test.ts" tests="1" assertions="0" failures="1" skipped="0" time="0.00941" hostname="host.example.com" timestamp="2026-12-23T00:00:00.000Z">
+    <testcase name="(unhandled error)" classname="" time="0" file="a.test.ts" assertions="0">
+      <failure type="BuildMessage" message="Unexpected }">3 | }&#10;    ^&#10;error: Unexpected }&#10;    at /w/a.test.ts:3:1&#10;</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Lint and em-dash-check the STAGED content (the index), not the working tree:
+# the index is exported to a temp tree and Biome runs there. Paths are read
+# NUL-delimited so non-ASCII, quoted or newline names are never dropped.
+# Never bypass with --no-verify.
+set -euo pipefail
+export PATH="$HOME/.bun/bin:$PATH"
+repo=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# Written to a file first: a failing git diff aborts here under set -e instead
+# of vanishing inside a process substitution.
+git diff --cached --name-only --diff-filter=ACMRT -z > "$tmp/.staged"
+files=()
+while IFS= read -r -d '' f; do
+  case "$f" in
+    # Biome is told to ignore this one, and fails when there is nothing else (biome.json).
+    config/benchmark/results.json) ;;
+    *.ts | *.tsx | *.mts | *.cts | *.json | *.jsonc) files+=("$f") ;; esac
+done < "$tmp/.staged"
+if [ "${#files[@]}" -gt 0 ]; then
+  git checkout-index --all --prefix="$tmp/tree/"
+  ln -s "$repo/node_modules" "$tmp/tree/node_modules"
+  (cd "$tmp/tree" && "$repo/node_modules/.bin/biome" check --vcs-enabled=false --diagnostic-level=warn --error-on-warnings "${files[@]}")
+fi
+bun scripts/check-em-dash.ts --staged

@@ -1,0 +1,3 @@
+400 Parameter verification failed.
+subnet: could not find subnet 'agents-10.99.0.0-24'
+pvesh get <api_path> [OPTIONS] [FORMAT_OPTIONS]

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The same quality list CI's Checks job runs (scripts/quality-checks.ts).
+# Tests, coverage and the security audit run in forge CI.
+# git names the remote in $1 and lists the refs it pushes on stdin; the search
+# for secrets in history reads exactly those commits (scripts/check-secrets.ts).
+set -euo pipefail
+export PATH="$HOME/.bun/bin:$PATH"
+AF_PUSH_REFS="$([ -t 0 ] || cat)"
+export AF_PUSH_REMOTE="${1:-}" AF_PUSH_REFS
+bun scripts/quality-checks.ts

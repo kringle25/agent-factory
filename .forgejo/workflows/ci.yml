@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  # Daily, so a new advisory against an unchanged lockfile is seen without a PR,
+  # and after the night's live proofs, for which only this run fails.
+  schedule:
+    - cron: "17 14 * * *"
+
+env:
+  # Exact version: a range makes setup-bun query GitHub's tags API, which has
+  # returned 503s for other repos on this forge. Renovate keeps it in step with
+  # package.json packageManager, and check-quality-parity.ts fails when they differ.
+  # source: probe of the release's SHASUMS256.txt, whose lines infra/dispatcher/bun-sha256.txt keeps
+  BUN_VERSION: "1.5.0"
+
+jobs:
+  checks:
+    name: Checks
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history: check-secrets --history scans the branch commits since origin/main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      # The single quality list (scripts/quality-checks.ts). Nothing else runs
+      # here: check-quality-parity.ts compares every job with its canonical
+      # shape and fails on any added, skipped, advisory or altered step.
+      - run: bun scripts/quality-checks.ts
+
+  test:
+    name: Test and coverage
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun run test:coverage
+      - run: bun run check:coverage
+      - run: bun run check:tests-registered
+
+  # Each guard is broken once, and a test has to notice (scripts/check-breaks.ts).
+  breaks:
+    name: Deliberate breaks
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/check-breaks.ts
+
+  # The script every deploy runs as root, run as root in this job's own container,
+  # which has the host's Debian; then the copies of the state, with a real backup server.
+  host:
+    name: Host setup
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    container:
+      image: node:24-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun infra/live/prove-setup.ts
+      - run: bun infra/live/prove-copies.ts
+
+  security:
+    name: Security audit
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      # The audit passes on an empty advisory answer, so first prove the
+      # registry serves advisories (scripts/check-audit-canary.ts).
+      - run: bun scripts/check-audit-canary.ts
+      - run: bun audit --audit-level=moderate
+
+  # What the dispatcher's last live proofs found (scripts/check-live-proofs.ts).
+  live:
+    name: Live proofs
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun scripts/check-live-proofs.ts
+
+  gate:
+    name: CI Gate
+    timeout-minutes: 5
+    if: always()
+    needs: [checks, test, breaks, host, security, live]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every job to succeed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          TEST: ${{ needs.test.result }}
+          BREAKS: ${{ needs.breaks.result }}
+          HOST: ${{ needs.host.result }}
+          SECURITY: ${{ needs.security.result }}
+          LIVE: ${{ needs.live.result }}
+        run: |
+          echo "checks=$CHECKS test=$TEST breaks=$BREAKS host=$HOST security=$SECURITY live=$LIVE"
+          [ "$CHECKS" = "success" ] && [ "$TEST" = "success" ] && [ "$BREAKS" = "success" ] && [ "$HOST" = "success" ] && [ "$SECURITY" = "success" ] && [ "$LIVE" = "success" ]
+
+  # The host puts a green main live by itself. This asks it how that went, so
+  # that it shows on the commit (scripts/check-deployed.ts).
+  deployed:
+    name: Deployed
+    timeout-minutes: 20
+    if: github.event_name != 'pull_request'
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history: a later commit of main that is live has this one too.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun scripts/check-deployed.ts

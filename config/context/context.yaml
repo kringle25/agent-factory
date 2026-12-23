@@ -1,0 +1,17 @@
+# The context layer: what every agent of this factory follows, and what it has learned.
+# Rules are Markdown files you write under rules/. Memory notes are Markdown files under
+# memory/, each with a short header; people propose new ones into memory/inbox/ (`af memory add`),
+# and `af memory accept` moves the ones that hold into memory/. Only notes in memory/ reach an agent.
+# After a change, read and send the bundle again: `bun run dispatcher:context`.
+rules:
+  # Every agent gets these, in this order.
+  all:
+    - rules/working.md
+    - rules/verification.md
+  # A ticket class adds its own, after those. The class names are your target's ticket_classes.
+  classes:
+    small-backend-fix:
+      - rules/backend.md
+memory:
+  # The most bytes of notes one agent is given; the newest notes come first.
+  most_bytes: 20000

@@ -1,0 +1,71 @@
+# What the agents sign in with and may use up (decisions D1b and D10,
+# architecture section 6). Secrets are never here: `secret_file` is a path on
+# the dispatcher's host. Every limit is a starting value.
+#
+# To go from the subscription to an API key, add a profile like this one and
+# put its name in the class below:
+#
+#   api-1:
+#     kind: api-key
+#     adapter: claude-code
+#     secret_file: /etc/agent-factory/secrets/api-1
+#     env: ANTHROPIC_API_KEY
+#     model: claude-opus-5-5
+#     concurrency: 2
+#     limits: { max_turns: 200, minutes: 90, max_budget_usd: 10, daily_usd: 50 }
+#     cool_off_minutes: 10
+#
+# codex runs with an API key only, and has no limit of turns or dollars of its
+# own: the minutes end its call. Nor does it say what a call cost, so each one
+# counts for `call_usd` against the day. Set that to what the dearest may cost.
+#
+#   codex-1:
+#     kind: api-key
+#     adapter: codex
+#     secret_file: /etc/agent-factory/secrets/codex-1
+#     env: CODEX_API_KEY
+#     model: gpt-5.5
+#     concurrency: 2
+#     limits: { minutes: 90, call_usd: 10, daily_usd: 50 }
+#     cool_off_minutes: 10
+#
+# opencode has the same limits as codex, and does say what a call cost if it
+# knows the model's price; `call_usd` is for one that it does not. The model
+# begins with the provider, and that decides the variable: ANTHROPIC_API_KEY
+# (anthropic/), OPENAI_API_KEY (openai/) or OPENROUTER_API_KEY (openrouter/).
+#
+#   opencode-1:
+#     kind: api-key
+#     adapter: opencode
+#     secret_file: /etc/agent-factory/secrets/opencode-1
+#     env: OPENROUTER_API_KEY
+#     model: openrouter/anthropic/claude-opus-5.5
+#     concurrency: 2
+#     limits: { minutes: 90, call_usd: 10, daily_usd: 50 }
+#     cool_off_minutes: 10
+profiles:
+  subscription-1:
+    kind: subscription-oauth
+    adapter: claude-code
+    # Made with `claude setup-token`; root:dispatcher, mode 0640.
+    secret_file: /etc/agent-factory/secrets/subscription-1
+    env: CLAUDE_CODE_OAUTH_TOKEN
+    model: claude-opus-5-5
+    # The reviewers' calls: a review reads and judges, and 6 of them on opus
+    # were about 3 USD of a play's 7 (benchmark, 2026-12-14). The benchmark
+    # says whether the reviews are as good.
+    review_model: claude-sonnet-5-5
+    concurrency: 2 # D10: one or two on this plan
+    limits: { max_turns: 200, minutes: 90 } # of each call; a run makes several
+    cool_off_minutes: 10 # after its provider failed, which its CLI had tried again by itself
+
+# The profiles each ticket class may use. The first one that is neither full
+# nor paused is taken. Accounts that are alike (kind, provider, model and
+# review model) share the work.
+classes:
+  small-backend-fix: [subscription-1]
+  screens: [subscription-1]
+  full-stack: [subscription-1]
+  tests-and-docs: [subscription-1]
+  guarded: [subscription-1]
+  operations: [subscription-1]

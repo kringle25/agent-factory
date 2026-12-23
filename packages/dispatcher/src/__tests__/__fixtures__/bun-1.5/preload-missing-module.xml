@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="0" failures="1" skipped="0" time="0.003244">
+  <testsuite name="d.test.ts" file="d.test.ts" tests="1" assertions="0" failures="1" skipped="0" time="0.000908" hostname="host.example.com" timestamp="2026-12-23T00:00:00.000Z">
+    <testcase name="(unhandled error)" classname="" time="0" file="d.test.ts" assertions="0">
+      <failure type="ResolveMessage" message="Cannot find module &apos;./missing-thing&apos; from &apos;/w/pre.ts&apos;">error: Cannot find module &apos;./missing-thing&apos; from &apos;/w/pre.ts&apos;&#10;</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

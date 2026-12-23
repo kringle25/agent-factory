@@ -1,0 +1,6 @@
+2026-12-11T18:32:07.1409108Z (pass) journeys > home-fits-a-phone (/ @390) [705.40ms]
+2026-12-11T18:32:08.1974341Z (pass) journeys > cart-opens-each-item (/cart) [1056.51ms]
+2026-12-11T18:32:09.2744021Z (pass) journeys > cart-opens-each-item-phone (/cart @390) [1076.86ms]
+2026-12-11T18:32:53.5044887Z (pass) journeys > old-links-lead-to-their-new-pages (/) [44230.16ms]
+2026-12-11T18:32:53.6359661Z (pass) journeys > signup-sends-the-visitor-to-the-app (/signup) [131.49ms]
+2026-12-11T18:33:36.7502924Z (pass) journeys > every-page-renders-in-each-language (/) [43114.30ms]

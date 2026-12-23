@@ -1,0 +1,42 @@
+# Runs the live proofs that need no agent (docs/runbooks/live-proofs.md) after each
+# deploy, started by setup.sh, beside the work that goes on: they hold nothing back.
+# The agents' proofs run every night (agent-factory-live-proofs.service). On demand:
+#   systemctl start --no-block agent-factory-quick-proofs.service
+[Unit]
+Description=agent-factory quick live proofs
+Documentation=file:///opt/agent-factory/docs/runbooks/live-proofs.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=dispatcher
+Group=dispatcher
+WorkingDirectory=/opt/agent-factory
+ExecStart=/usr/local/bin/bun infra/dispatcher/prove-all.ts quick
+# Also when it was killed: what began and never ended counts as failed, and is not left going.
+ExecStopPost=/usr/local/bin/bun infra/dispatcher/prove-all.ts resume
+# Each proof and the wait before them have limits of their own in config/factory.yaml.
+TimeoutStartSec=9h
+
+# The same sandbox as the dispatcher's unit, checked by setup.sh.
+# sandbox:begin
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/agent-factory
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+CapabilityBoundingSet=
+UMask=0077
+# sandbox:end

@@ -1,0 +1,14 @@
+{
+  "name": "@agent-factory/code-graph",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
+  },
+  "dependencies": {
+    "@agent-factory/qa-guard": "workspace:*",
+    "oxc-parser": "^0.162.0"
+  }
+}

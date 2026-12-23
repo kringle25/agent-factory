@@ -1,0 +1,25 @@
+{"type":"thread.started","thread_id":"01a26a7e-20dc-7f21-a362-92d930c2912d"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"x"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 2/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 3/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 4/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 5/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_5","type":"agent_message","text":"x"}}
+{"type":"item.completed","item":{"id":"item_6","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 1/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_7","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 2/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_8","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 3/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_9","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 4/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_10","type":"agent_message","text":"x"}}
+{"type":"error","message":"Reconnecting... 5/5 (stream disconnected before completion: Incomplete response returned, reason: max_output_tokens)"}
+{"type":"item.completed","item":{"id":"item_11","type":"agent_message","text":"x"}}
+{"type":"error","message":"stream disconnected before completion: Incomplete response returned, reason: max_output_tokens"}
+{"type":"turn.failed","error":{"message":"stream disconnected before completion: Incomplete response returned, reason: max_output_tokens"}}

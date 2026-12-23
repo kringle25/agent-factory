@@ -1,0 +1,12 @@
+# Starts the template rebuild when the dispatcher asks for one: it may do nothing
+# else on the host, so it leaves a file (workers.template.rebuild_file in
+# config/factory.yaml), and the service takes it away as it begins.
+# Installed and enabled by setup.sh.
+[Unit]
+Description=agent-factory worker template rebuild, when a run needs one
+
+[Path]
+PathExists=/var/lib/agent-factory/template-rebuild.wanted
+
+[Install]
+WantedBy=multi-user.target

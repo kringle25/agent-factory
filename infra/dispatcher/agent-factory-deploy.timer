@@ -1,0 +1,10 @@
+# Looks for a newer commit every two minutes (P5.14). Installed and enabled by setup.sh.
+[Unit]
+Description=agent-factory deployment, every two minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/2:30
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
