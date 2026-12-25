@@ -255,6 +255,18 @@ describe("a target's whole file", () => {
     expect(labelsOf("small-backend-fix", ["apps/api/src/a.ts", ".githooks/pre-push"])).toContain(
       "sensitive-area",
     );
+    // What every test loads first, and snapshots, are checks too, though they are test files.
+    for (const loaded of [
+      "apps/web/src/__tests__/setup.ts",
+      "apps/web/src/__tests__/__snapshots__/a.test.tsx.snap",
+    ])
+      expect([loaded, labelsOf("screens", ["apps/web/src/a.tsx", loaded])]).toEqual([
+        loaded,
+        expect.arrayContaining(["changes-checks"]),
+      ]);
+    expect(labelsOf("screens", ["apps/web/src/__tests__/a.test.tsx"])).not.toContain(
+      "changes-checks",
+    );
     // The top of the repo goes along with every class: its lockfile is a check, not a look.
     expect(labelsOf("small-backend-fix", ["apps/api/src/a.ts", "package.json"])).toEqual([
       "changes-checks",

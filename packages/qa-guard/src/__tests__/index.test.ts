@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { stat } from "node:fs/promises";
 import { type Change, guard, parseTargetRules, RULES, type TargetRules } from "../index";
-import { answer, stopCoreDumps } from "../main";
+import { answer, type Prctl, stopCoreDumps } from "../main";
 import { CASES, selftest } from "../selftest";
 
 const target: TargetRules = {
@@ -211,6 +211,41 @@ describe("as a process on Linux, the guard", () => {
     expect(probe("libnothere.so.0", "libgone.so.1")).toMatch(
       /^libnothere\.so\.0: .+; libgone\.so\.1: /,
     );
+  });
+
+  test("asks prctl to stop dumps, takes the first library that loads, and lets go of it", () => {
+    const asked: number[][] = [];
+    let closed = 0;
+    const lib = (dumpable: number): Prctl => ({
+      symbols: {
+        prctl: (option, ...rest) => {
+          asked.push([option, ...rest]);
+          return option === 3 ? dumpable : 0;
+        },
+      },
+      close: () => closed++,
+    });
+    const open = (dumpable: number) => (name: string) => {
+      if (name === "gone.so") throw new Error("not found");
+      return lib(dumpable);
+    };
+    expect(stopCoreDumps(["gone.so", "c.so"], open(0), "linux")).toBeNull();
+    // PR_SET_DUMPABLE to 0, then PR_GET_DUMPABLE; the library is let go of.
+    expect([asked, closed]).toEqual([
+      [
+        [4, 0, 0, 0, 0],
+        [3, 0, 0, 0, 0],
+      ],
+      1,
+    ]);
+    expect(stopCoreDumps(["c.so"], open(1), "linux")).toBe(
+      "prctl answered 0, and the process is still dumpable (1)",
+    );
+    expect(closed).toBe(2);
+    expect(stopCoreDumps(["gone.so", "gone.so"], open(0), "linux")).toBe(
+      "gone.so: not found; gone.so: not found",
+    );
+    expect(stopCoreDumps(["c.so"], open(1), "darwin")).toBeNull();
   });
 
   test("is not dumpable while it works", async () => {

@@ -188,6 +188,10 @@ label_paths:
     - docs/invariants.md
     - "**/{package.json,bun.lock,bunfig.toml,tsconfig*.json,biome.json,knip.json}"
     - "**/scripts/**"
+    - "**/test-helpers/**"
+    # What every test loads first, and snapshots.
+    - "**/__snapshots__/**"
+    - apps/web/src/__tests__/setup.ts
 # What the diff guard protects. A ticket opens one of these files by naming it in
 # `unlock_paths`; a migration that has run stays shut.
 guard:

@@ -19,13 +19,17 @@ const PR_GET_DUMPABLE = 3;
  * no dump at all. Null when this process is no longer dumpable, or off Linux;
  * otherwise why that could not be done.
  */
-export function stopCoreDumps(libs = LIBC): string | null {
-  if (process.platform !== "linux") return null;
+export function stopCoreDumps(
+  libs = LIBC,
+  open: (lib: string) => Prctl = openPrctl,
+  platform: string = process.platform,
+): string | null {
+  if (platform !== "linux") return null;
   const why: string[] = [];
   for (const lib of libs) {
-    let opened: ReturnType<typeof openPrctl>;
+    let opened: Prctl;
     try {
-      opened = openPrctl(lib);
+      opened = open(lib);
     } catch (e) {
       why.push(`${lib}: ${e instanceof Error ? e.message : String(e)}`);
       continue;
@@ -41,7 +45,13 @@ export function stopCoreDumps(libs = LIBC): string | null {
   return why.join("; ");
 }
 
-const openPrctl = (lib: string) =>
+/** prctl(2) from a C library, and the way to let go of that library. */
+export interface Prctl {
+  symbols: { prctl: (option: number, a: number, b: number, c: number, d: number) => number };
+  close: () => void;
+}
+
+const openPrctl = (lib: string): Prctl =>
   dlopen(lib, { prctl: { args: ["i32", "u64", "u64", "u64", "u64"], returns: "i32" } });
 
 /** glibc, then musl; AF_GUARD_LIBC names another, for a host with neither, and for the tests. */

@@ -3110,7 +3110,7 @@ const BREAKS: Break[] = [
     from: 'w === "." ? !path.includes("/") : path.startsWith',
     to: "path.startsWith",
     test: `${T}/scope.test.ts`,
-    by: "in the first target an agent changes what a developer would",
+    by: "in the example an agent changes what a developer would",
   },
   {
     what: "a workspace that only a class with labels has stays closed though a ticket needs it",
