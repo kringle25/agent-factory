@@ -197,6 +197,8 @@ async function does(
     steps?: Partial<StepsOptions>;
     /** What the guard step is given over what the steps before it handed on. */
     atGuard?: object;
+    /** Done just before the guard step, after every step before it. */
+    beforeGuard?: () => void;
   } = {},
 ) {
   const agent = await steps(over.steps);
@@ -216,6 +218,7 @@ async function does(
   };
   let handed = {};
   for (const step of NAMES) {
+    if (step === "guard") over.beforeGuard?.();
     const given = { ...c, ...handed, ...(step === "guard" ? over.atGuard : {}) };
     const data = await (agent[step] as (c: unknown) => Promise<Event["data"]>)(given);
     if (step === "handback") handed = data ?? {};
@@ -1300,6 +1303,50 @@ test("${its.name}", async () => {
     expect(await why(does())).toMatch(/^person: [\s\S]*guard would refuse[\s\S]*docs\/rules\.md: /);
     expect(g.calls).not.toContain("review-1");
   });
+
+  // Only Linux turns core dumps off; elsewhere the guard ignores AF_GUARD_LIBC.
+  describe.skipIf(process.platform !== "linux")(
+    "a guard that cannot run safely here goes to a person, not to the agent",
+    () => {
+      let was: string | undefined;
+      const unsafe = () => {
+        process.env.AF_GUARD_LIBC = "libnothere.so.0";
+      };
+      beforeEach(() => {
+        was = process.env.AF_GUARD_LIBC;
+      });
+      afterEach(() => {
+        if (was === undefined) delete process.env.AF_GUARD_LIBC;
+        else process.env.AF_GUARD_LIBC = was;
+      });
+
+      test("while it works: it is not told to put right what it cannot", async () => {
+        unsafe();
+        acts["implement-1"] = () => put(ws(), { "apps/api/b.ts": "export const b = 1;\n" });
+        expect(await why(does("guard"))).toMatch(
+          /^person: [\s\S]*the guard could not turn its core dumps off: libnothere\.so\.0: /,
+        );
+        expect(g.calls).not.toContain("implement-2");
+      });
+
+      test("at the guard step, of a change it would let through", async () => {
+        const clone = join(root, "fine");
+        git(root, "clone", "-q", mirror, clone);
+        git(clone, "checkout", "-q", base);
+        put(clone, { "apps/api/b.ts": "export const b = 1;\n" });
+        git(clone, "add", "-A");
+        git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "fine");
+        const fine = git(clone, "rev-parse", "HEAD");
+        git(clone, "push", "-q", mirror, `${fine}:refs/factory/fine`);
+        // Safe until the guard step: the work and its review go as they would.
+        const at = { atGuard: { commit: fine }, beforeGuard: unsafe };
+        expect(await why(does("guard", at))).toMatch(
+          /^person: the guard could not turn its core dumps off: libnothere\.so\.0: /,
+        );
+        expect(g.calls).toContain("review-1");
+      });
+    },
+  );
 
   test("the guard step itself refuses a commit that does what it may not", async () => {
     // One that the look while working never saw: the guard step is the gate of what is pushed.

@@ -376,6 +376,12 @@ export async function secretsIn(
 }
 
 const GUARD = fileURLToPath(import.meta.resolve("@agent-factory/qa-guard/main"));
+/** How the guard ends when it cannot turn its core dumps off (qa-guard/src/main.ts). */
+const GUARD_NO_CORE_OFF = 2;
+const NO_CORE_OFF = "the guard could not turn its core dumps off: ";
+
+/** The guard cannot run safely on this host: a person has to put it right, not an agent. */
+export class GuardHostFault extends Error {}
 
 /**
  * The test files of a commit on the factory's own pull request, as they differ
@@ -445,19 +451,45 @@ async function guardOf(
   target: TargetRules,
   timeoutMs: number,
 ): Promise<Violation[]> {
+  const asked = JSON.stringify({ changes, limits, target });
+  const { out, code, last } = await runGuard([], asked, timeoutMs);
+  if (code === 0) return JSON.parse(out) as Violation[];
+  // A change that the guard cannot get through is refused like any other.
+  const why = last.slice(0, 200);
+  return [{ rule: "unreadable", path: "", what: `the guard ended with ${code}: ${why}` }];
+}
+
+/**
+ * Whether the guard can run safely on this host, asked once as the dispatcher
+ * starts: otherwise every ticket would be worked, then given to a person.
+ * Throws GuardHostFault when it cannot.
+ */
+export async function checkGuard(timeoutMs = 60_000): Promise<void> {
+  const { code, last } = await runGuard(["--check"], "", timeoutMs);
+  if (code !== 0) throw new Error(`the guard does not start: it ended with ${code}: ${last}`);
+}
+
+/** The guard in a process of its own; a host it cannot run safely on throws GuardHostFault. */
+async function runGuard(
+  args: string[],
+  stdin: string,
+  timeoutMs: number,
+): Promise<{ out: string; code: number; last: string }> {
   // Without a core file when it dies: that is gigabytes, for any agent's change that does it.
   const noCore = ["sh", "-c", 'ulimit -c 0 && exec "$@"', "sh"];
-  const p = Bun.spawn([...noCore, process.execPath, GUARD], {
-    env: { PATH: process.env.PATH },
-    stdin: new TextEncoder().encode(JSON.stringify({ changes, limits, target })),
+  // The C library the guard turns core dumps off through, where the host has neither default.
+  const libc = process.env.AF_GUARD_LIBC;
+  const p = Bun.spawn([...noCore, process.execPath, GUARD, ...args], {
+    env: { PATH: process.env.PATH, ...(libc ? { AF_GUARD_LIBC: libc } : {}) },
+    stdin: new TextEncoder().encode(stdin),
     stdout: "pipe",
     stderr: "pipe",
     timeout: timeoutMs,
     killSignal: "SIGKILL",
   });
   const [out, err, code] = await Promise.all([p.stdout.text(), p.stderr.text(), p.exited]);
-  if (code === 0) return JSON.parse(out) as Violation[];
-  // A change that the guard cannot get through is refused like any other.
-  const why = redact(err).trim().split("\n").at(-1)?.slice(0, 200);
-  return [{ rule: "unreadable", path: "", what: `the guard ended with ${code}: ${why}` }];
+  const last = redact(err).trim().split("\n").at(-1) ?? "";
+  // The host's fault, not the change's: no agent can fix it, so it is not refused as one.
+  if (code === GUARD_NO_CORE_OFF && last.startsWith(NO_CORE_OFF)) throw new GuardHostFault(last);
+  return { out, code, last };
 }

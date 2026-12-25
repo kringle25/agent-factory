@@ -178,6 +178,23 @@ describe("the dispatcher process", () => {
     expect(log.join("\n")).toContain("is missing or empty");
   });
 
+  // Only Linux turns core dumps off; elsewhere the guard ignores AF_GUARD_LIBC.
+  test.skipIf(process.platform !== "linux")(
+    "does not start with a guard that cannot run safely here",
+    async () => {
+      const was = process.env.AF_GUARD_LIBC;
+      process.env.AF_GUARD_LIBC = "libnothere.so.0";
+      try {
+        await expect(start(config, () => {})).rejects.toThrow(
+          "the guard could not turn its core dumps off: libnothere.so.0: ",
+        );
+      } finally {
+        if (was === undefined) delete process.env.AF_GUARD_LIBC;
+        else process.env.AF_GUARD_LIBC = was;
+      }
+    },
+  );
+
   test("needs to be told where its state is", async () => {
     host.write({ state_file: "state.sqlite" });
     await expect(start(config, () => {})).rejects.toThrow("dispatcher.state_file");

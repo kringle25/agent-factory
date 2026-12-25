@@ -243,14 +243,42 @@ describe("as a process on Linux, the guard", () => {
     );
     expect(closed).toBe(2);
     expect(stopCoreDumps(["gone.so", "gone.so"], open(0), "linux")).toBe(
-      "gone.so: not found; gone.so: not found",
+      "gone.so: not found; gone.so: not found; set AF_GUARD_LIBC for the dispatcher to this host's C library",
     );
     expect(stopCoreDumps(["c.so"], open(1), "darwin")).toBeNull();
   });
 
-  test("is not dumpable while it works", async () => {
-    // A process that is not dumpable has the files in its /proc folder owned by root (not the folder).
-    if (!linux || process.getuid?.() === 0) return;
+  test("says what is likely when prctl refuses, and a prctl that throws is a reason too", () => {
+    let closed = 0;
+    const refusing = (): Prctl => ({
+      symbols: { prctl: (option) => (option === 3 ? 1 : -1) },
+      close: () => closed++,
+    });
+    expect(stopCoreDumps(["c.so"], refusing, "linux")).toBe(
+      "prctl answered -1 (a seccomp filter or container policy may forbid it), and the process is still dumpable (1)",
+    );
+    const throwing = (): Prctl => ({
+      symbols: {
+        prctl: () => {
+          throw new Error("boom");
+        },
+      },
+      close: () => closed++,
+    });
+    // Thrown, it would end the guard as a change it cannot read.
+    expect(stopCoreDumps(["c.so"], throwing, "linux")).toBe("c.so: prctl threw: boom");
+    expect(closed).toBe(2);
+  });
+
+  test("asked to check, ends well without reading what it is asked", () => {
+    // How the dispatcher asks as it starts; off Linux there is nothing to turn off.
+    const r = Bun.spawnSync([process.execPath, MAIN, "--check"], { stdin: "ignore" });
+    expect([r.exitCode, r.stderr.toString()]).toEqual([0, ""]);
+  });
+
+  // A process that is not dumpable has the files in its /proc folder owned by root (not the
+  // folder), which a root test cannot tell apart. Forge CI runs as a user, so it runs there.
+  test.skipIf(!linux || process.getuid?.() === 0)("is not dumpable while it works", async () => {
     const p = Bun.spawn([process.execPath, MAIN], {
       stdin: "pipe",
       stdout: "pipe",
@@ -268,8 +296,7 @@ describe("as a process on Linux, the guard", () => {
     }
   });
 
-  test("that cannot turn them off refuses to start, and says why last", async () => {
-    if (!linux) return;
+  test.skipIf(!linux)("that cannot turn them off refuses to start, and says why last", async () => {
     const p = Bun.spawn([process.execPath, MAIN], {
       env: { PATH: process.env.PATH, AF_GUARD_LIBC: "libnothere.so.0" },
       stdin: new TextEncoder().encode("{}"),
@@ -277,9 +304,10 @@ describe("as a process on Linux, the guard", () => {
     });
     const [err, code] = await Promise.all([p.stderr.text(), p.exited]);
     expect(code).toBe(2);
-    expect(err.trim().split("\n").at(-1)).toStartWith(
-      "the guard could not turn its core dumps off: libnothere.so.0: ",
-    );
+    const last = err.trim().split("\n").at(-1);
+    expect(last).toStartWith("the guard could not turn its core dumps off: libnothere.so.0: ");
+    // What a person does about it.
+    expect(last).toEndWith("; set AF_GUARD_LIBC for the dispatcher to this host's C library");
   });
 });
 

@@ -14,6 +14,7 @@ import { basename, dirname, join } from "node:path";
 import { Alerter, looksOf, parseAlertsConfig, unitState } from "./alerts";
 import { checkClasses, parseLoopConfig } from "./assemble";
 import { parseCases } from "./benchmark";
+import { checkGuard } from "./changes";
 import { forgeProviderOf } from "./clients";
 import { copiesProblem, parseCopiesConfig } from "./copies";
 import { checkDecider } from "./decisions";
@@ -86,6 +87,8 @@ export async function readConfigSet(
   if (!raw || typeof raw !== "object") throw new Error(`${file} has no workers`);
   if (typeof dispatcher.state_file !== "string" || !dispatcher.state_file.startsWith("/"))
     throw new Error("dispatcher.state_file must be an absolute path");
+  // Before any ticket: a guard that cannot run safely would have each one worked, then given up.
+  await checkGuard();
   const forgeProvider = forgeProviderOf(config as unknown as Record<string, unknown>);
   const webhooks = parseWebhookConfig(dispatcher.webhooks);
   const operator = parseOperatorConfig(dispatcher.operator);

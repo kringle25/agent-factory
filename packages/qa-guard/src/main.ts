@@ -37,12 +37,19 @@ export function stopCoreDumps(
     try {
       const set = opened.symbols.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
       const now = opened.symbols.prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
-      return now === 0 ? null : `prctl answered ${set}, and the process is still dumpable (${now})`;
+      if (now === 0) return null;
+      // Bun's FFI gives no errno; a refusal is most often a seccomp filter or container policy.
+      const refused = set === 0 ? "" : " (a seccomp filter or container policy may forbid it)";
+      return `prctl answered ${set}${refused}, and the process is still dumpable (${now})`;
+    } catch (e) {
+      // Thrown, it would end the guard as a change it cannot read, the agent's to put right.
+      return `${lib}: prctl threw: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
       opened.close();
     }
   }
-  return why.join("; ");
+  // Only here is another library the way out; a refusing prctl names its own.
+  return `${why.join("; ")}; set AF_GUARD_LIBC for the dispatcher to this host's C library`;
 }
 
 /** prctl(2) from a C library, and the way to let go of that library. */
@@ -54,10 +61,17 @@ export interface Prctl {
 const openPrctl = (lib: string): Prctl =>
   dlopen(lib, { prctl: { args: ["i32", "u64", "u64", "u64", "u64"], returns: "i32" } });
 
-/** glibc, then musl; AF_GUARD_LIBC names another, for a host with neither, and for the tests. */
+/** musl names its library by the machine; one it is not known for is tried by glibc's name only. */
+const MUSL_ARCH: Record<string, string> = { x64: "x86_64", arm64: "aarch64" };
+const musl = MUSL_ARCH[process.arch];
+
+/**
+ * glibc, then musl; AF_GUARD_LIBC names another, for a host with neither (the
+ * dispatcher hands it on to the guard), and for the tests.
+ */
 const LIBC = process.env.AF_GUARD_LIBC
   ? [process.env.AF_GUARD_LIBC]
-  : ["libc.so.6", `libc.musl-${process.arch === "arm64" ? "aarch64" : "x86_64"}.so.1`];
+  : ["libc.so.6", ...(musl ? [`libc.musl-${musl}.so.1`] : [])];
 
 export async function answer(asked: string): Promise<string> {
   const { changes, limits, target } = JSON.parse(asked);
@@ -77,5 +91,7 @@ if (import.meta.main) {
     console.error(`the guard could not turn its core dumps off: ${why}`);
     process.exit(2);
   }
+  // The dispatcher asks once as it starts, before any agent works for a guard that cannot run.
+  if (process.argv.includes("--check")) process.exit(0);
   await Bun.write(Bun.stdout, await answer(await Bun.stdin.text()));
 }

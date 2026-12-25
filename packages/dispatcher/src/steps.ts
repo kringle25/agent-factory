@@ -10,7 +10,7 @@ import { agentSettings } from "@agent-factory/adapters";
 import { type Context, contextFiles } from "@agent-factory/context";
 import type { TargetRules } from "@agent-factory/qa-guard";
 import { endCalls } from "./agent-call";
-import { changedIn, checkCommit, forkIn, ownSince, secretsIn } from "./changes";
+import { changedIn, checkCommit, forkIn, GuardHostFault, ownSince, secretsIn } from "./changes";
 import { type Author, checkCommands, commitTree, type TryOptions, tryChange } from "./checks";
 import { assertNoLogins, confine, type Past, startServices } from "./confine";
 import { type DecisionsConfig, toFile } from "./decisions";
@@ -241,9 +241,10 @@ export function agentSteps(o: StepsOptions): AgentSteps {
         const { held, unread } = await secretsIn(mirror, c.base, commit);
         noSecrets(held);
         // What cannot be read, such as a change over its size, is the agent's to put right too.
-        const refused = await refusedIn(c, commit).catch((e: unknown) => [
-          `it could not read the change: ${textOf(e)}`,
-        ]);
+        const refused = await refusedIn(c, commit).catch((e: unknown) => {
+          hostFaultToPerson(e);
+          return [`it could not read the change: ${textOf(e)}`];
+        });
         return [...unread, ...refused].map((r) =>
           plain(`The guard would refuse this, and nothing would be pushed: ${r}`),
         );
@@ -503,7 +504,10 @@ export function agentSteps(o: StepsOptions): AgentSteps {
     },
 
     async guard(c) {
-      const refused = await refusedIn(c, c.commit);
+      const refused = await refusedIn(c, c.commit).catch((e: unknown) => {
+        hostFaultToPerson(e);
+        throw e;
+      });
       if (refused.length > 0)
         throw new NeedsPerson(
           `Nothing was pushed, because the change does something it isn't allowed to:\n${listOf(refused)}`,
@@ -511,6 +515,11 @@ export function agentSteps(o: StepsOptions): AgentSteps {
       return undefined;
     },
   };
+}
+
+/** No agent can put the host right, and every change would be refused for it: a person's. */
+function hostFaultToPerson(e: unknown): void {
+  if (e instanceof GuardHostFault) throw new NeedsPerson(e.message);
 }
 
 const listOf = (items: readonly string[]) => items.map((i) => `- ${plain(i)}`).join("\n");
