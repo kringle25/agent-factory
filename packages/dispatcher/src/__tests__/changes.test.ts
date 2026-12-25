@@ -616,10 +616,22 @@ describe("checkCommit", () => {
     const base = commit();
     put("app/deep.test.ts", `f(${"[".repeat(20_000)}${"]".repeat(20_000)});\n`);
     const deep = commit();
-    expect((await check(base, deep)).map((v) => v.rule)).toEqual(["unreadable"]);
+    const env = Bun.spawnSync([
+      "sh",
+      "-c",
+      "ulimit -a; cat /proc/sys/kernel/core_pattern; nproc; free -m",
+    ]);
+    console.log(`DIAG env\n${env.stdout.toString()}`);
+    let t = Date.now();
+    const d1 = await check(base, deep, 25_000);
+    console.log(`DIAG deep ms=${Date.now() - t} ${JSON.stringify(d1).slice(0, 1500)}`);
+    expect(d1.map((v) => v.rule)).toEqual(["unreadable"]);
     put("app/fine.ts", "1;\n");
     const fine = commit();
-    expect(await check(deep, fine)).toEqual([]);
+    t = Date.now();
+    const d2 = await check(deep, fine, 25_000);
+    console.log(`DIAG fine ms=${Date.now() - t} ${JSON.stringify(d2).slice(0, 1500)}`);
+    expect(d2).toEqual([]);
     expect(await check(deep, fine, 1)).toEqual([
       { rule: "unreadable", path: "", what: expect.stringContaining("the guard ended with 137") },
     ]);
