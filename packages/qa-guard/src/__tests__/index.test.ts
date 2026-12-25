@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { stat } from "node:fs/promises";
 import { type Change, guard, parseTargetRules, RULES, type TargetRules } from "../index";
-import { answer } from "../main";
+import { answer, stopCoreDumps } from "../main";
 import { CASES, selftest } from "../selftest";
 
 const target: TargetRules = {
@@ -184,6 +185,67 @@ test("as a process it answers in JSON what it was asked in JSON", async () => {
   expect(JSON.parse(await answer(JSON.stringify(asked)))).toEqual([
     { rule: "workspace", path: "web/a.ts", what: "is outside app" },
   ]);
+});
+
+describe("as a process on Linux, the guard", () => {
+  const MAIN = Bun.resolveSync("../main", import.meta.dir);
+  const linux = process.platform === "linux";
+  // In a process of its own: the flag would outlive the test in this one.
+  const probe = (...libs: string[]) => {
+    const r = Bun.spawnSync([
+      process.execPath,
+      "-e",
+      `const { stopCoreDumps } = await import(${JSON.stringify(MAIN)});
+       console.log(JSON.stringify(stopCoreDumps(${JSON.stringify(libs)})));`,
+    ]);
+    expect([r.exitCode, r.stderr.toString()]).toEqual([0, ""]);
+    return JSON.parse(r.stdout.toString());
+  };
+
+  test("turns its core dumps off, and says why when it cannot", () => {
+    // Off Linux there is nothing to turn off, so this process may ask too.
+    if (!linux) return expect([stopCoreDumps(), probe("libc.so.6")]).toEqual([null, null]);
+    expect(probe("libc.so.6")).toBeNull();
+    // The first that loads is used; none loading names each.
+    expect(probe("libnothere.so.0", "libc.so.6")).toBeNull();
+    expect(probe("libnothere.so.0", "libgone.so.1")).toMatch(
+      /^libnothere\.so\.0: .+; libgone\.so\.1: /,
+    );
+  });
+
+  test("is not dumpable while it works", async () => {
+    // A process that is not dumpable has the files in its /proc folder owned by root (not the folder).
+    if (!linux || process.getuid?.() === 0) return;
+    const p = Bun.spawn([process.execPath, MAIN], {
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      let owner = -1;
+      for (let i = 0; i < 100 && owner !== 0; i++) {
+        await Bun.sleep(50);
+        owner = (await stat(`/proc/${p.pid}/status`)).uid;
+      }
+      expect(owner).toBe(0);
+    } finally {
+      p.kill();
+    }
+  });
+
+  test("that cannot turn them off refuses to start, and says why last", async () => {
+    if (!linux) return;
+    const p = Bun.spawn([process.execPath, MAIN], {
+      env: { PATH: process.env.PATH, AF_GUARD_LIBC: "libnothere.so.0" },
+      stdin: new TextEncoder().encode("{}"),
+      stderr: "pipe",
+    });
+    const [err, code] = await Promise.all([p.stderr.text(), p.exited]);
+    expect(code).toBe(2);
+    expect(err.trim().split("\n").at(-1)).toStartWith(
+      "the guard could not turn its core dumps off: libnothere.so.0: ",
+    );
+  });
 });
 
 describe("a browser test", () => {

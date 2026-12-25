@@ -24,6 +24,10 @@ const AUDIT = "bun audit --audit-level=moderate";
 const CANARY = "bun scripts/check-audit-canary.ts";
 const BREAKS = "bun scripts/check-breaks.ts";
 const HOST = ["bun infra/live/prove-setup.ts", "bun infra/live/prove-copies.ts"];
+// The host job's container runs as root over a checkout the runner's user
+// owns (GitHub's hosted runners), and git then refuses the repository, so the
+// install's `git config core.hooksPath` fails with "not in a git directory".
+const TRUST_CHECKOUT = `git config --global --add safe.directory "$${"{GITHUB_WORKSPACE:?unset in the host container}"}"`;
 const LIVE = "bun scripts/check-live-proofs.ts";
 const DEPLOYED = "bun scripts/check-deployed.ts";
 /** What the dispatcher's host starts: its timer and setup.sh. */
@@ -87,10 +91,17 @@ const CANONICAL_JOBS: Record<string, Job> = {
     run(INSTALL),
     ...TEST_JOB_RUNS.map(run),
   ]),
-  breaks: work("Deliberate breaks", 20, [checkout(), setupBun, run(INSTALL), run(BREAKS)]),
+  // 913 of 1002 breaks ran in 20 minutes on a GitHub-hosted runner (4 vCPUs, so 2 at once), run 51687453561.
+  breaks: work("Deliberate breaks", 40, [checkout(), setupBun, run(INSTALL), run(BREAKS)]),
   // The Debian of the dispatcher's host, for which the backup client is made.
   host: {
-    ...work("Host setup", 15, [checkout(), setupBun, run(INSTALL), ...HOST.map(run)]),
+    ...work("Host setup", 15, [
+      checkout(),
+      run(TRUST_CHECKOUT),
+      setupBun,
+      run(INSTALL),
+      ...HOST.map(run),
+    ]),
     container: { image: "node:24-trixie@*" },
   },
   security: work("Security audit", 10, [

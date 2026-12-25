@@ -364,6 +364,14 @@ test("a guard that can go unnoticed is found", async () => {
     expect([r.code, r.err]).toEqual([1, expect.stringContaining(why)]);
   }
   expect((await told()).err).toContain("there is nothing to break");
+  // A break only Linux can notice is left to CI elsewhere, and held to it on Linux.
+  const linux = { ...one, test: "./packages/a/blind.test.ts", linuxOnly: true as const };
+  expect(await printed(() => breaks([one, linux], 1, false, "darwin"))).toMatchObject({
+    ...{ code: 0, out: expect.stringContaining("of 1 breaks (1 that only Linux can notice") },
+  });
+  expect((await printed(() => breaks([linux], 1, false, "linux"))).err).toContain(
+    "does not notice",
+  );
   // Whether the code is there is told without a test: this one would fail.
   const fits = (from: string) =>
     printed(() => breaks([{ ...one, from, test: "./packages/a/red.test.ts" }], 1, true));

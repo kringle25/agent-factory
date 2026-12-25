@@ -53,7 +53,7 @@ jobs:
   # Each guard is broken once, and a test has to notice (scripts/check-breaks.ts).
   breaks:
     name: Deliberate breaks
-    timeout-minutes: 20
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -73,6 +73,7 @@ jobs:
       image: node:24-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d
     steps:
       - uses: actions/checkout@v7
+      - run: git config --global --add safe.directory "${GITHUB_WORKSPACE:?unset in the host container}"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}

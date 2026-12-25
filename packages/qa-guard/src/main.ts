@@ -3,8 +3,51 @@
  * violations go out as JSON. A file can be nested so deep that the parser takes
  * the whole process down, and then this one dies and not the dispatcher.
  */
+import { dlopen } from "bun:ffi";
 import { guard } from "./index";
 import { parseLanguages } from "./languages";
+
+const PR_SET_DUMPABLE = 4;
+const PR_GET_DUMPABLE = 3;
+
+/**
+ * Linux only: no core dump when the parser takes this process down. The
+ * dispatcher's `ulimit -c 0` is not enough: where the kernel pipes cores to a
+ * handler (systemd-coredump on Ubuntu, GitHub's runners among them) it ignores
+ * that limit, and the dying process waits while its whole address space is
+ * read, longer than any time limit here. A process that is not dumpable gets
+ * no dump at all. Null when this process is no longer dumpable, or off Linux;
+ * otherwise why that could not be done.
+ */
+export function stopCoreDumps(libs = LIBC): string | null {
+  if (process.platform !== "linux") return null;
+  const why: string[] = [];
+  for (const lib of libs) {
+    let opened: ReturnType<typeof openPrctl>;
+    try {
+      opened = openPrctl(lib);
+    } catch (e) {
+      why.push(`${lib}: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
+    }
+    try {
+      const set = opened.symbols.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+      const now = opened.symbols.prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+      return now === 0 ? null : `prctl answered ${set}, and the process is still dumpable (${now})`;
+    } finally {
+      opened.close();
+    }
+  }
+  return why.join("; ");
+}
+
+const openPrctl = (lib: string) =>
+  dlopen(lib, { prctl: { args: ["i32", "u64", "u64", "u64", "u64"], returns: "i32" } });
+
+/** glibc, then musl; AF_GUARD_LIBC names another, for a host with neither, and for the tests. */
+const LIBC = process.env.AF_GUARD_LIBC
+  ? [process.env.AF_GUARD_LIBC]
+  : ["libc.so.6", `libc.musl-${process.arch === "arm64" ? "aarch64" : "x86_64"}.so.1`];
 
 export async function answer(asked: string): Promise<string> {
   const { changes, limits, target } = JSON.parse(asked);
@@ -16,4 +59,13 @@ export async function answer(asked: string): Promise<string> {
   return JSON.stringify(await guard(changes, limits, { ...target, languages }));
 }
 
-if (import.meta.main) await Bun.write(Bun.stdout, await answer(await Bun.stdin.text()));
+if (import.meta.main) {
+  // A guard that could die slowly is refused at once, as the last line the
+  // dispatcher shows, rather than on every change that takes it down.
+  const why = stopCoreDumps();
+  if (why !== null) {
+    console.error(`the guard could not turn its core dumps off: ${why}`);
+    process.exit(2);
+  }
+  await Bun.write(Bun.stdout, await answer(await Bun.stdin.text()));
+}

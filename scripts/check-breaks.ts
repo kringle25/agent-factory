@@ -24,6 +24,8 @@ interface Break {
   test: string;
   /** The name of the test there that has to fail, or a part of it. */
   by: string;
+  /** Code that only runs on Linux, as CI does: elsewhere its test cannot see the break. */
+  linuxOnly?: true;
 }
 
 const D = "packages/dispatcher/src";
@@ -745,6 +747,42 @@ const BREAKS: Break[] = [
     to: "",
     test: "scripts/__tests__/checks.test.ts",
     by: "the selftest of secrets finds that it can still fail",
+  },
+  {
+    what: "the guard stays dumpable, so a crash waits on a piped core dump",
+    file: "packages/qa-guard/src/main.ts",
+    from: "      const set = opened.symbols.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);\n",
+    to: "      const set = 0;\n",
+    test: "packages/qa-guard/src/__tests__/index.test.ts",
+    by: "turns its core dumps off, and says why when it cannot",
+    linuxOnly: true,
+  },
+  {
+    what: "a libc that cannot be loaded is taken for core dumps turned off",
+    file: "packages/qa-guard/src/main.ts",
+    from: '  return why.join("; ");\n',
+    to: "  return null;\n",
+    test: "packages/qa-guard/src/__tests__/index.test.ts",
+    by: "turns its core dumps off, and says why when it cannot",
+    linuxOnly: true,
+  },
+  {
+    what: "the guard process never turns its core dumps off",
+    file: "packages/qa-guard/src/main.ts",
+    from: "  const why = stopCoreDumps();\n",
+    to: "  const why = null;\n",
+    test: "packages/qa-guard/src/__tests__/index.test.ts",
+    by: "is not dumpable while it works",
+    linuxOnly: true,
+  },
+  {
+    what: "a guard that could die slowly works on, as if it could not",
+    file: "packages/qa-guard/src/main.ts",
+    from: "    process.exit(2);\n",
+    to: "",
+    test: "packages/qa-guard/src/__tests__/index.test.ts",
+    by: "that cannot turn them off refuses to start, and says why last",
+    linuxOnly: true,
   },
   {
     what: "a push is read as HEAD, not as the refs it sends",
@@ -8123,12 +8161,21 @@ async function check(breaks: Break[], atOnce: number): Promise<string[]> {
   return [...problems, ...errors, ...more];
 }
 
-export async function main(breaks: Break[], atOnce = AT_ONCE, onlyFits = false): Promise<number> {
+export async function main(
+  all: Break[],
+  atOnce = AT_ONCE,
+  onlyFits = false,
+  platform: string = process.platform,
+): Promise<number> {
+  // Whether the code is there is the same everywhere; whether a test sees it go is not.
+  const breaks = onlyFits || platform === "linux" ? all : all.filter((b) => !b.linuxOnly);
   const problems = await (onlyFits ? misfits(breaks) : check(breaks, atOnce));
   for (const p of problems) console.error(`check-breaks: ${p}`);
   if (problems.length > 0) return 1;
   const held = onlyFits ? "the code is there for each" : "a test notices each";
-  console.log(`check-breaks: ${held} of ${breaks.length} breaks`);
+  const left = all.length - breaks.length;
+  const skipped = left > 0 ? ` (${left} that only Linux can notice are left to CI)` : "";
+  console.log(`check-breaks: ${held} of ${breaks.length} breaks${skipped}`);
   return 0;
 }
 
